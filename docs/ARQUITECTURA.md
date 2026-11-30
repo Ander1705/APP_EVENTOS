@@ -1,0 +1,76 @@
+# Arquitectura
+
+## Capas
+
+El código se organiza en capas. Cada capa solo conoce a las que están debajo de ella, nunca a las de arriba.
+
+```
+  +--------------------------------------------------+
+  |  src/app        Pantallas (Expo Router)          |
+  +--------------------------------------------------+
+  |  src/ui         Componentes, tokens, temas,      |
+  |                 animaciones                      |
+  +--------------------------------------------------+
+  |  src/features   Casos de uso: tareas,            |
+  |                 recordatorios, calendario,       |
+  |                 ajustes, respaldo. Estado con    |
+  |                 Zustand.                         |
+  +------------------------+-------------------------+
+  |  src/data              |  src/services           |
+  |  SQLite, migraciones,  |  Notificaciones,        |
+  |  repositorios          |  alarmas, calendario,   |
+  |                        |  archivos               |
+  +------------------------+------------+------------+
+  |  src/domain   Lógica pura           | modules/   |
+  |  (sin React ni Android)             | Kotlin     |
+  |  scheduling/  recurrence/           | nativo     |
+  +-------------------------------------+------------+
+```
+
+| Capa | Qué hace | Qué NO puede hacer |
+| --- | --- | --- |
+| `src/app` | Define las pantallas y la navegación. Arma la UI con componentes de `ui` y datos de `features`. | Hablar directo con SQLite o con el sistema. |
+| `src/ui` | Componentes visuales reutilizables, tokens de diseño (colores, tipografía, espaciado, radios, sombras, duraciones), temas claro y oscuro, animaciones. | Conocer qué es una tarea en la base de datos. |
+| `src/features` | Une todo: cuando el usuario completa una tarea, la guarda (`data`) y reprograma sus avisos (`domain` + `services`). Contiene el estado global (Zustand). | Contener cálculos de horarios (eso es de `domain`). |
+| `src/domain` | Funciones puras: dado una tarea, unos ajustes y la hora actual, devuelve la lista de avisos. Calcula las próximas fechas de una tarea repetida. | Importar React, Expo o cualquier cosa de Android. Por eso se prueba sin celular. |
+| `src/data` | Tablas, migraciones y repositorios (funciones como `guardarTarea`, `listarTareasDeHoy`). | Decidir reglas de negocio. |
+| `src/services` | Envoltorios finos sobre el sistema: notificaciones, módulo nativo de alarmas, calendario del celular, archivos. | Decidir cuándo suena algo (eso lo decide `domain`). |
+| `modules/task-alarms` | Módulo nativo en Kotlin: AlarmManager, receptor de reinicio, pantalla de alarma a pantalla completa. Se crea en la Fase 3. | Lógica de negocio: solo ejecuta lo que le pide `services`. |
+
+## Reglas
+
+1. **Los horarios son una función pura.** `calcularAvisos(tarea, ajustes, ahora)` devuelve una lista de avisos con hora y tipo. No lee la base de datos ni el reloj del sistema: recibe todo como parámetro. Así se prueba con Jest sin celular.
+2. **El programador de avisos reconcilia.** Compara lo que *debería* estar programado (resultado de `calcularAvisos`) con lo que *está* programado (tabla `scheduled_alarms`), y corrige la diferencia: agrega, mueve o borra. Nunca "programa encima" sin mirar.
+3. **Ventana de 14 días.** Android limita cuántas alarmas puede tener una app, así que solo se programan los próximos 14 días. La ventana se refresca al abrir la app, al reiniciar el celular, al cambiar la hora o la zona horaria, y con una tarea diaria en segundo plano.
+4. **Toda acción sobre una tarea reprograma sus avisos.** Crear, editar, completar, posponer o cancelar pasan siempre por el programador. Una tarea cancelada o hecha nunca puede tener avisos pendientes.
+5. **Los resúmenes se recalculan** cada vez que cambian las tareas del día que resumen.
+
+## Fechas y zonas horarias
+
+- Las tareas guardan **hora local**: fecha `YYYY-MM-DD` y hora `HH:mm` (o sin hora si son de todo el día), más la zona horaria (`America/Bogota`).
+- Los avisos programados guardan **un instante en UTC** (milisegundos desde 1970), porque AlarmManager necesita un momento exacto.
+- La conversión de hora local a instante se hace en `domain/scheduling`, en un solo lugar.
+
+Por qué: "el 5 de cada mes a las 8:00 am" es una regla en hora local. Si se guardara en UTC y el celular cambiara de zona horaria, la tarea pasaría a sonar a otra hora.
+
+## Modelo de datos inicial
+
+Propuesta que se ajusta en la Fase 2.
+
+| Tabla | Para qué |
+| --- | --- |
+| `tasks` | La tarea: título, descripción, fecha y hora local, todo el día, prioridad, estado, tiempo estimado, modo alarma, regla de repetición. |
+| `subtasks` | Checklist de cada tarea. |
+| `categories` | Trabajo, estudio, personal, trámites y las que cree el usuario. |
+| `attachments` | Link, foto o dirección de cada tarea. |
+| `reminders` | Avisos configurados por tarea (por ejemplo: 1 día, 1 hora y 10 minutos antes). |
+| `scheduled_alarms` | Lo que está programado de verdad en el sistema, para poder reconciliar. |
+| `templates` | Plantillas o rutinas para crear varias tareas de una vez. |
+| `settings` | Ajustes del usuario (horas de resúmenes, horario silencioso, tema, etc.). |
+| `calendar_links` | Relación tarea y evento del calendario. |
+
+## Preparado para después de la v1
+
+- **Crear tareas con lenguaje natural**: un parser en `domain/` que convierte texto en una tarea; no toca el resto.
+- **Widget, estadísticas, recordatorios por ubicación**: nuevas carpetas en `features/` y `services/`.
+- **Sincronización en ambos sentidos y backend en Go**: los repositorios de `data/` son la única puerta a los datos, así que se puede agregar sincronización sin tocar pantallas.
