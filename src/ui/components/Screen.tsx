@@ -40,7 +40,7 @@ export function Screen({
             {scroll ? (
               <ScrollView
                 contentContainerStyle={[
-                  styles.content,
+                  styles.scrollContent,
                   { padding: space.md, paddingBottom: dimensions.scrollBottom },
                 ]}>
                 {children}
@@ -60,4 +60,5 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   glow: { ...StyleSheet.absoluteFill },
   content: { flex: 1 },
+  scrollContent: { flexGrow: 1 },
 });
