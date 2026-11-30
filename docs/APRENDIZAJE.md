@@ -88,6 +88,22 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 
 **Estado global (Zustand)**: un "almacén" de datos que comparten varias partes de la app. La pantalla Hoy lee de ahí las tareas del día; cuando guardas o completas una tarea, el almacén se actualiza y todo lo que lo usa se vuelve a dibujar solo.
 
+**AlarmManager**: el servicio de Android que despierta a una app a una hora exacta. Tiene varios modos: `setExactAndAllowWhileIdle` (casi exacto, funciona incluso con ahorro de batería) y `setAlarmClock` (el del despertador: el sistema nunca lo retrasa y muestra el ícono de alarma).
+
+**Permiso de alarmas exactas (`USE_EXACT_ALARM`)**: desde Android 12 una app necesita permiso para programar a la hora exacta. `USE_EXACT_ALARM` lo concede el sistema solo, sin preguntar, y el usuario no lo puede quitar; está pensado para apps de alarmas, calendarios y recordatorios. Google Play restringe quién lo usa, pero Faro no se publica ahí.
+
+**Doze (reposo profundo)**: cuando el celular lleva rato quieto y con la pantalla apagada, Android pospone casi todo para ahorrar batería. Las alarmas exactas y las de despertador sí lo atraviesan.
+
+**Forzar detención**: desde Android 15, si una app se "fuerza a detener", el sistema cancela todas sus alarmas hasta que el usuario la vuelve a abrir. En Xiaomi, cerrar la app desde recientes a veces equivale a forzarla; por eso existen el inicio automático y el candado en recientes.
+
+**Pantalla completa (full-screen intent)**: la forma en que una alarma aparece encima de todo, incluso con el celular bloqueado. Desde Android 14 solo se permite a apps de alarmas y llamadas, y el usuario puede desactivarla.
+
+**Horario silencioso**: franja de la noche (por defecto 10:00 p. m. a 6:00 a. m.) en la que no suena ningún aviso normal; los que caen ahí se mueven a las 6:00 a. m. La alarma del modo alarma sí suena.
+
+**Aviso insistente**: si no marcas "Hecho" después del último aviso, Faro repite cada 10 minutos hasta 3 veces.
+
+**Reconciliación (programador de avisos)**: Faro calcula qué avisos *deberían* estar programados y los compara con los que *están* programados en el sistema; agrega los que faltan y cancela los que sobran. Así una tarea hecha o cancelada nunca deja avisos vivos.
+
 **Deslizar para completar (gesto con dos fases)**: mientras el dedo está abajo, la ficha sigue al dedo 1:1, sin resorte ni retraso. Al soltar, la física termina el movimiento: un resorte que arranca con la misma velocidad que traía el dedo. Se completa si se desliza más del 40 % del ancho o con un movimiento rápido; si no, vuelve a su sitio.
 
 **Snackbar**: el mensaje corto que aparece abajo después de una acción ("Tarea hecha") con un botón para deshacerla. Desaparece solo a los 5 segundos.
@@ -123,6 +139,10 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 | 2026-11-30 | Vibración solo en lo importante: acción principal, completar, cancelar y soltar la hoja | Vibrar en cada toque se vuelve ruido | Vibrar en todos los toques |
 | 2026-11-30 | Base de datos con expo-sqlite directo, SQL escrito a mano y migraciones con `PRAGMA user_version` | Es la API oficial y estable del SDK 58; son pocas tablas; el SQL sirve después para el backend en Go con PostgreSQL | Drizzle ORM (su guía para Expo usa versiones preliminares y más configuración) |
 | 2026-11-30 | Tema elegible por el usuario (Sistema, Claro u Oscuro) y guardado en la tabla `settings` | El usuario quiere los dos modos y cambiarlos a voluntad, no solo seguir al celular | Solo seguir el modo del sistema |
+| 2026-11-30 | Avisos híbridos: expo-notifications para los avisos normales y módulo nativo en Kotlin solo para el modo alarma | La documentación confirma que expo-notifications programa a la hora exacta con el permiso de alarmas exactas y se reprograma solo al reiniciar; así hay mucho menos código nativo | Todo nativo con AlarmManager (más código y más riesgo) |
+| 2026-11-30 | Permiso `USE_EXACT_ALARM` | Se concede solo y no se puede quitar; Faro es una app de recordatorios y no va por Google Play | `SCHEDULE_EXACT_ALARM` (el usuario puede negarlo) |
+| 2026-11-30 | Horario silencioso mueve los avisos a su final; el modo alarma suena igual | Es lo que pide el diseño de Faro: de noche nada suena salvo lo marcado como alarma | Descartar los avisos que caen de noche |
+| 2026-11-30 | "El 31 de cada mes" cae el último día en meses cortos | Es lo que la mayoría espera (pagar el 28 de febrero, no saltarse el mes) | Saltarse los meses sin día 31 |
 | 2026-11-30 | Deslizar a la derecha completa y a la izquierda cancela, con "Deshacer" por 5 segundos | Es el gesto más rápido para lo que más se hace; el Deshacer evita miedo a equivocarse en vez de pedir confirmación | Pedir confirmación antes de completar o cancelar |
 | 2026-11-30 | Snackbar con colores invertidos y encima del botón + | Debe resaltar sin tapar la acción principal | Snackbar del mismo color que el fondo |
 | 2026-11-30 | Acciones de TalkBack "Marcar como hecha" y "Cancelar tarea" en cada ficha | Un lector de pantalla no puede deslizar; sin esto la función no sería accesible | Solo el gesto |
@@ -143,4 +163,5 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 - "No vibra" no era un error: el celular tenía desactivada la opción del sistema "Respuesta háptica", y Android no deja vibrar al tocar si el usuario la apagó. Las alarmas usarán otro mecanismo que no depende de esa opción.
 - En la hoja inferior no se podía escribir: el campo tenía `value=""` fijo y nadie actualizaba el valor (faltaba `onChangeText`). En React eso es un campo "controlado": cada letra se borra al instante porque el valor vuelve a ser vacío. Ahora `onChangeText` es obligatorio en `TextField`, y TypeScript no deja repetir el error.
 - En Git Bash, las rutas del celular como `/sdcard/...` se convierten solas en rutas de Windows y los comandos de `adb` fallan sin avisar. Se evita con `MSYS_NO_PATHCONV=1` antes del comando.
+- En el cálculo de avisos, un valor esperado de una prueba estaba mal calculado (se olvidó que el aviso insistente viene activado por defecto). La prueba falló, se revisó la regla y se encontró además un fallo de diseño: con solo "1 día antes", la insistencia molestaba el día anterior. La regla quedó así: la insistencia empieza a la hora de la tarea. Lección: una prueba que falla no siempre es un error del código; a veces revela un error en la regla. Por eso nunca se cambia una prueba solo para que pase.
 - `.gitattributes` fija los finales de línea en LF. Sin él, git en Windows convierte los archivos a CRLF al sacarlos del repositorio y Prettier marca cada línea como error.
