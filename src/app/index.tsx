@@ -65,6 +65,8 @@ export default function HomeScreen() {
     undo,
     clearUndo,
     restore,
+    errorMessage,
+    clearError,
   } = useTasksStore();
   const { themeMode, setThemeMode } = useSettingsStore();
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -147,7 +149,9 @@ export default function HomeScreen() {
       modalOpen={sheet !== null || picker !== null}
       overlay={
         <>
-          {undo ? (
+          {errorMessage ? (
+            <Snackbar message={errorMessage} onHide={clearError} visibleKey={errorMessage.length} />
+          ) : undo ? (
             <Snackbar
               message={undo.message}
               actionLabel="Deshacer"

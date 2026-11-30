@@ -132,6 +132,7 @@ export const motion = {
     ledStep: 60,
     ledFinish: 300,
     snackbar: 5000,
+    autosave: 500,
   },
   spring: {
     press: { damping: 18, stiffness: 420, mass: 0.6 },
@@ -149,6 +150,7 @@ export const motion = {
     failOffsetY: 10,
   },
 } as const;
+export const opacity = { disabled: 0.35 } as const;
 export const touch = { minTarget: 48 } as const;
 export const shadow = { fab: '0px 8px 24px rgba(0,0,0,0.45)' } as const;
 export const dimensions = {

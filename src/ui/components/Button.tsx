@@ -7,7 +7,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { useTheme } from '../theme/ThemeProvider';
-import { dimensions, motion, radius, space, touch } from '../theme/tokens';
+import { dimensions, motion, opacity, radius, space, touch } from '../theme/tokens';
 import { FaroText } from './FaroText';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
@@ -45,7 +45,9 @@ export function Button({
     ],
   }));
   const backgroundColor = disabled
-    ? colors.glassFill
+    ? variant === 'primary'
+      ? colors.accent
+      : colors.glassFill
     : variant === 'primary'
       ? isPressed
         ? colors.accentPressed
@@ -88,6 +90,7 @@ export function Button({
           paddingHorizontal: space.lg,
           borderRadius: radius.pill,
           backgroundColor,
+          opacity: disabled && variant === 'primary' ? opacity.disabled : 1,
           borderWidth: variant === 'secondary' ? 1 : 0,
           borderColor: colors.glassBorder,
         },
@@ -111,10 +114,7 @@ export function Button({
             }
           />
         ) : null}
-        <FaroText
-          variant="callout"
-          tone={textTone}
-          style={disabled ? { color: colors.textDisabled } : undefined}>
+        <FaroText variant="callout" tone={textTone}>
           {label}
         </FaroText>
       </View>

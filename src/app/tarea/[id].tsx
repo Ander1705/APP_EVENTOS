@@ -1,6 +1,6 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -19,9 +19,10 @@ import {
   postpone,
   toLocalParts,
 } from '../../domain/day';
-import type { CategoryColorKey, Subtask, Task } from '../../domain/types';
+import type { CategoryColorKey, Subtask, Task, TaskPatch } from '../../domain/types';
 import { ValidationError } from '../../domain/validation';
 import { useTasksStore } from '../../features/tasks/store';
+import { createDebouncer } from '../../features/tasks/debounce';
 import { addSubtask, listSubtasks, removeSubtask, toggleSubtask } from '../../data/subtasks';
 import { getTask } from '../../data/tasks';
 import { BottomSheet } from '../../ui/components/BottomSheet';
@@ -36,10 +37,12 @@ import { IconButton } from '../../ui/components/IconButton';
 import { OverflowMenu } from '../../ui/components/OverflowMenu';
 import { Screen } from '../../ui/components/Screen';
 import { TextField } from '../../ui/components/TextField';
+import { Snackbar } from '../../ui/components/Snackbar';
 import { useTheme } from '../../ui/theme/ThemeProvider';
 import {
   category as categoryTokens,
   dimensions,
+  motion,
   space,
   touch,
   type as textStyles,
@@ -66,6 +69,7 @@ export default function TaskDetailScreen() {
   const { colors, scheme } = useTheme();
   const store = useTasksStore();
   const refreshStore = useTasksStore((state) => state.refresh);
+  const updateTask = useTasksStore((state) => state.update);
   const [task, setTask] = useState<Task | null>(null);
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -82,45 +86,77 @@ export default function TaskDetailScreen() {
   const [categoryError, setCategoryError] = useState<string>();
   const [colorKey, setColorKey] = useState<CategoryColorKey>('trabajo');
   const [saving, setSaving] = useState(false);
+  const errorMessage = useTasksStore((state) => state.errorMessage);
+  const clearError = useTasksStore((state) => state.clearError);
+  const reportError = useTasksStore((state) => state.reportError);
   const load = useCallback(async () => {
     if (!id) return;
-    const next = await getTask(db, id);
-    setTask(next);
-    if (next) {
-      setTitle(next.title);
-      setNote(next.description ?? '');
-      setSubtasks(await listSubtasks(db, next.id));
+    try {
+      const next = await getTask(db, id);
+      setTask(next);
+      if (next) {
+        setTitle(next.title);
+        setNote(next.description ?? '');
+        setSubtasks(await listSubtasks(db, next.id));
+      }
+      await refreshStore(db);
+      setLoaded(true);
+    } catch (error) {
+      reportError(error);
     }
-    await refreshStore(db);
-    setLoaded(true);
-  }, [db, id, refreshStore]);
+  }, [db, id, refreshStore, reportError]);
   useFocusEffect(
     useCallback(() => {
       void load();
     }, [load]),
   );
-  const savePatch = async (patch: Parameters<typeof store.update>[2]) => {
-    if (!task) return;
-    const next = await store.update(db, task.id, patch);
-    setTask(next);
-  };
-  const saveTitle = async () => {
-    const value = title.trim();
-    if (!value) {
-      setTitleError(true);
-      setTitle(task?.title ?? '');
-      return;
-    }
-    setTitleError(false);
-    if (task && value !== task.title) await savePatch({ title: value });
-  };
+  const savePatch = useCallback(
+    async (patch: TaskPatch) => {
+      if (!task) return;
+      const next = await updateTask(db, task.id, patch);
+      if (next) setTask(next);
+    },
+    [db, task, updateTask],
+  );
+  const titleDebouncer = useMemo(
+    () =>
+      createDebouncer((value: string) => {
+        const normalized = value.trim();
+        if (!normalized) {
+          setTitleError(true);
+          setTitle(task?.title ?? '');
+          return;
+        }
+        setTitleError(false);
+        if (task && normalized !== task.title) void savePatch({ title: normalized });
+      }, motion.duration.autosave),
+    [task, savePatch],
+  );
+  const noteDebouncer = useMemo(
+    () =>
+      createDebouncer((value: string) => {
+        if (task) void savePatch({ description: value });
+      }, motion.duration.autosave),
+    [task, savePatch],
+  );
+  useEffect(
+    () => () => {
+      titleDebouncer.flush();
+      noteDebouncer.flush();
+    },
+    [titleDebouncer, noteDebouncer],
+  );
   const addStep = async () => {
     if (!task || !step.trim()) return;
-    await addSubtask(db, task.id, step);
-    setStep('');
-    setSubtasks(await listSubtasks(db, task.id));
-    await refreshStore(db);
-    stepInputRef.current?.focus();
+    try {
+      await addSubtask(db, task.id, step);
+      setStep('');
+      setSubtasks(await listSubtasks(db, task.id));
+      await refreshStore(db);
+      stepInputRef.current?.focus();
+    } catch (error) {
+      reportError(error);
+    }
   };
   const pickDate = (value: Date) => {
     if (task) void savePatch({ date: dateToLocalDate(value) });
@@ -137,6 +173,7 @@ export default function TaskDetailScreen() {
   const makeCategory = async () => {
     try {
       const created = await store.addCategory(db, { name: categoryName, colorKey });
+      if (!created) return;
       if (task) await savePatch({ categoryId: created.id });
       setSheet(null);
       setCategoryName('');
@@ -152,9 +189,9 @@ export default function TaskDetailScreen() {
         {
           label: 'Duplicar',
           onPress: () => {
-            void store
-              .duplicate(db, task.id)
-              .then((copy) => router.replace({ pathname: '/tarea/[id]', params: { id: copy.id } }));
+            void store.duplicate(db, task.id).then((copy) => {
+              if (copy) router.replace({ pathname: '/tarea/[id]', params: { id: copy.id } });
+            });
           },
         },
         ...(task.status === 'pendiente'
@@ -214,6 +251,9 @@ export default function TaskDetailScreen() {
       modalOpen={modalOpen}
       overlay={
         <>
+          {errorMessage ? (
+            <Snackbar message={errorMessage} onHide={clearError} visibleKey={errorMessage.length} />
+          ) : null}
           {footer ? footerActions : null}
           <OverflowMenu visible={menu} items={menuItems} onClose={() => setMenu(false)} />
           <BottomSheet
@@ -316,8 +356,9 @@ export default function TaskDetailScreen() {
               onChangeText={(value) => {
                 setTitle(value);
                 setTitleError(false);
+                titleDebouncer.push(value);
               }}
-              onBlur={() => void saveTitle()}
+              onBlur={() => titleDebouncer.flush()}
               multiline
               cursorColor={colors.accentText}
               selectionColor={colors.accentText}
@@ -457,12 +498,17 @@ export default function TaskDetailScreen() {
                 <Checkbox
                   checked={item.done}
                   label={item.title}
-                  onChange={() =>
-                    void toggleSubtask(db, item.id)
-                      .then(() => listSubtasks(db, task.id))
-                      .then(setSubtasks)
-                      .then(() => refreshStore(db))
-                  }
+                  onChange={() => {
+                    void (async () => {
+                      try {
+                        await toggleSubtask(db, item.id);
+                        setSubtasks(await listSubtasks(db, task.id));
+                        await refreshStore(db);
+                      } catch (error) {
+                        reportError(error);
+                      }
+                    })();
+                  }}
                 />
                 <FaroText
                   variant="body"
@@ -477,12 +523,17 @@ export default function TaskDetailScreen() {
                 <IconButton
                   icon="close"
                   accessibilityLabel={`Quitar ${item.title}`}
-                  onPress={() =>
-                    void removeSubtask(db, item.id)
-                      .then(() => listSubtasks(db, task.id))
-                      .then(setSubtasks)
-                      .then(() => refreshStore(db))
-                  }
+                  onPress={() => {
+                    void (async () => {
+                      try {
+                        await removeSubtask(db, item.id);
+                        setSubtasks(await listSubtasks(db, task.id));
+                        await refreshStore(db);
+                      } catch (error) {
+                        reportError(error);
+                      }
+                    })();
+                  }}
                 />
               </View>
             ))}
@@ -506,8 +557,11 @@ export default function TaskDetailScreen() {
             label="Notas"
             value={note}
             multiline
-            onChangeText={setNote}
-            onBlur={() => void savePatch({ description: note })}
+            onChangeText={(value) => {
+              setNote(value);
+              noteDebouncer.push(value);
+            }}
+            onBlur={() => noteDebouncer.flush()}
           />
         </View>
       )}

@@ -22,8 +22,8 @@ export function Snackbar({
   visibleKey,
 }: {
   message: string;
-  actionLabel: string;
-  onAction: () => void;
+  actionLabel?: string;
+  onAction?: () => void;
   onHide: () => void;
   visibleKey: number;
 }) {
@@ -75,8 +75,8 @@ function SnackBody({
   bottom,
 }: {
   message: string;
-  actionLabel: string;
-  onAction: () => void;
+  actionLabel?: string;
+  onAction?: () => void;
   style: object;
   bottom: number;
 }) {
@@ -92,7 +92,9 @@ function SnackBody({
       <View style={styles.text}>
         <FaroText variant="body">{message}</FaroText>
       </View>
-      <Button variant="ghost" label={actionLabel} onPress={onAction} />
+      {actionLabel && onAction ? (
+        <Button variant="ghost" label={actionLabel} onPress={onAction} />
+      ) : null}
     </Animated.View>
   );
 }

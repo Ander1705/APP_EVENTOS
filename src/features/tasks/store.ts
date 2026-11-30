@@ -23,6 +23,7 @@ import {
 } from '../../data/tasks';
 import type { Db } from '../../data/database';
 import { subtaskProgress } from '../../data/subtasks';
+import { ValidationError } from '../../domain/validation';
 
 type TasksState = {
   today: LocalDate | null;
@@ -33,6 +34,9 @@ type TasksState = {
   tomorrowFirst: Task | null;
   categories: Category[];
   loaded: boolean;
+  errorMessage: string | null;
+  reportError: (error: unknown) => void;
+  clearError: () => void;
   undo: { taskId: string; message: string; key: number } | null;
   showUndo: (taskId: string, message: string) => void;
   clearUndo: () => void;
@@ -41,13 +45,20 @@ type TasksState = {
   complete: (db: Db, id: string) => Promise<void>;
   cancel: (db: Db, id: string) => Promise<void>;
   reschedule: (db: Db, id: string, date: LocalDate, time: LocalTime | null) => Promise<void>;
-  update: (db: Db, id: string, patch: TaskPatch) => Promise<Task>;
-  duplicate: (db: Db, id: string) => Promise<Task>;
+  update: (db: Db, id: string, patch: TaskPatch) => Promise<Task | null>;
+  duplicate: (db: Db, id: string) => Promise<Task | null>;
   restore: (db: Db, id: string) => Promise<void>;
-  addCategory: (db: Db, input: { name: string; colorKey: CategoryColorKey }) => Promise<Category>;
+  addCategory: (
+    db: Db,
+    input: { name: string; colorKey: CategoryColorKey },
+  ) => Promise<Category | null>;
 };
 
 export const useTasksStore = create<TasksState>((set, get) => {
+  const reportError = (error: unknown) => {
+    if (error instanceof ValidationError) throw error;
+    set({ errorMessage: 'No pude guardar el cambio. Intenta de nuevo.' });
+  };
   const refresh = async (db: Db, now = Date.now()) => {
     const { date, minutes } = toLocalParts(now, DEFAULT_TIMEZONE);
     const [todayTasks, overdue, tomorrowTasks, categories] = await Promise.all([
@@ -80,44 +91,82 @@ export const useTasksStore = create<TasksState>((set, get) => {
     tomorrowFirst: null,
     categories: [],
     loaded: false,
+    errorMessage: null,
+    reportError,
+    clearError: () => set({ errorMessage: null }),
     undo: null,
     showUndo: (taskId, message) => set({ undo: { taskId, message, key: Date.now() } }),
     clearUndo: () => set({ undo: null }),
     refresh,
     addTask: async (db, input) => {
-      await createTask(db, input);
-      await refresh(db);
+      try {
+        await createTask(db, input);
+        await refresh(db);
+      } catch (error) {
+        reportError(error);
+      }
     },
     complete: async (db, id) => {
-      await completeTask(db, id);
-      await refresh(db);
+      try {
+        await completeTask(db, id);
+        await refresh(db);
+      } catch (error) {
+        reportError(error);
+      }
     },
     cancel: async (db, id) => {
-      await cancelTask(db, id);
-      await refresh(db);
+      try {
+        await cancelTask(db, id);
+        await refresh(db);
+      } catch (error) {
+        reportError(error);
+      }
     },
     reschedule: async (db, id, date, time) => {
-      await rescheduleTask(db, id, date, time);
-      await refresh(db);
+      try {
+        await rescheduleTask(db, id, date, time);
+        await refresh(db);
+      } catch (error) {
+        reportError(error);
+      }
     },
     update: async (db, id, patch) => {
-      const task = await updateTask(db, id, patch);
-      await refresh(db);
-      return task;
+      try {
+        const task = await updateTask(db, id, patch);
+        await refresh(db);
+        return task;
+      } catch (error) {
+        reportError(error);
+        return null;
+      }
     },
     duplicate: async (db, id) => {
-      const task = await duplicateTask(db, id);
-      await refresh(db);
-      return task;
+      try {
+        const task = await duplicateTask(db, id);
+        await refresh(db);
+        return task;
+      } catch (error) {
+        reportError(error);
+        return null;
+      }
     },
     restore: async (db, id) => {
-      await restoreTask(db, id);
-      await refresh(db);
+      try {
+        await restoreTask(db, id);
+        await refresh(db);
+      } catch (error) {
+        reportError(error);
+      }
     },
     addCategory: async (db, input) => {
-      const category = await createCategory(db, input);
-      await refresh(db);
-      return category;
+      try {
+        const category = await createCategory(db, input);
+        await refresh(db);
+        return category;
+      } catch (error) {
+        reportError(error);
+        return null;
+      }
     },
   };
 });
