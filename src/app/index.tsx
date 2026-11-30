@@ -10,6 +10,7 @@ import {
   formatDayTitle,
   formatTime12,
   formatShortDate,
+  savedMessage,
   dateToLocalDate,
   dateToLocalTime,
   localDateToDate,
@@ -53,6 +54,7 @@ export default function HomeScreen() {
     nowMinutes,
     todayTasks,
     overdue,
+    upcoming,
     progress,
     tomorrowFirst,
     categories,
@@ -64,6 +66,9 @@ export default function HomeScreen() {
     showUndo,
     undo,
     clearUndo,
+    notice,
+    showNotice,
+    clearNotice,
     restore,
     errorMessage,
     clearError,
@@ -116,7 +121,9 @@ export default function HomeScreen() {
       const date =
         selectedDate ?? (today ? (selectedDay === 'today' ? today : addDays(today, 1)) : null);
       if (!date) return;
-      await addTask(db, { title, date, time: selectedTime });
+      const saved = await addTask(db, { title, date, time: selectedTime });
+      if (!saved) return;
+      if (today) showNotice(savedMessage(date, selectedTime, today));
       setSheet(null);
       setTitle('');
     } catch (error) {
@@ -161,6 +168,8 @@ export default function HomeScreen() {
               onHide={clearUndo}
               visibleKey={undo.key}
             />
+          ) : notice ? (
+            <Snackbar message={notice.message} onHide={clearNotice} visibleKey={notice.key} />
           ) : null}
           <Fab accessibilityLabel="Nueva tarea" onPress={openNew} />
           <BottomSheet
@@ -562,6 +571,51 @@ export default function HomeScreen() {
                   );
                 })
               : null}
+          </View>
+        ) : null}
+        {upcoming.length > 0 ? (
+          <View style={styles.section}>
+            <FaroText variant="headline" accessibilityRole="header">
+              Próximos días
+            </FaroText>
+            {[...new Set(upcoming.map((task) => task.date))].map((date) => (
+              <View key={date} style={styles.taskGroup}>
+                <FaroText variant="callout" tone="secondary">
+                  {date === addDays(today!, 1) ? 'Mañana' : formatShortDate(date)}
+                </FaroText>
+                {upcoming
+                  .filter((task) => task.date === date)
+                  .map((task) => {
+                    const category = categoryFor(task);
+                    const parts = task.time ? formatTimeParts(task.time) : null;
+                    const taskProgress = progress.get(task.id);
+                    const progressLabel = taskProgress
+                      ? `${taskProgress.done} de ${taskProgress.total} ${taskProgress.total === 1 ? 'paso' : 'pasos'}`
+                      : '';
+                    return (
+                      <TaskTicket
+                        key={task.id}
+                        state="pendiente"
+                        title={task.title}
+                        meta={
+                          task.time
+                            ? progressLabel || ' '
+                            : `Todo el día${progressLabel ? ` · ${progressLabel}` : ''}`
+                        }
+                        time={parts?.time}
+                        timeSuffix={parts?.period}
+                        categoryName={category?.name}
+                        categoryKey={category?.colorKey}
+                        priority={task.priority !== 'media' ? task.priority : undefined}
+                        alarm={task.alarmMode}
+                        onPress={() =>
+                          router.push({ pathname: '/tarea/[id]', params: { id: task.id } })
+                        }
+                      />
+                    );
+                  })}
+              </View>
+            ))}
           </View>
         ) : null}
       </View>

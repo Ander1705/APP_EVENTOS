@@ -22,6 +22,7 @@ import {
   localDateToDate,
   dateToLocalDate,
   dateToLocalTime,
+  savedMessage,
 } from '../day';
 import type { Task, TaskStatus } from '../types';
 
@@ -170,6 +171,16 @@ describe('lógica del día', () => {
     expect(formatDayTitle('2026-12-04')).toBe('Viernes 4 de diciembre');
     expect(formatDayTitle('2027-01-01')).toBe('Viernes 1 de enero');
     expect(formatDayTitle('2026-12-06')).toBe('Domingo 6 de diciembre');
+  });
+
+  it('confirma la fecha y hora de guardado', () => {
+    expect(savedMessage('2026-11-30', '15:00', '2026-11-30')).toBe(
+      'Guardada para hoy a las 3:00 p. m.',
+    );
+    expect(savedMessage('2026-12-01', null, '2026-11-30')).toBe('Guardada para mañana');
+    expect(savedMessage('2026-12-04', '08:50', '2026-11-30')).toBe(
+      'Guardada para el vie 4 dic a las 8:50 a. m.',
+    );
   });
 
   it('sugiere horas en punto posteriores a la hora actual', () => {

@@ -59,6 +59,16 @@ export function formatShortDate(date: LocalDate): string {
   const value = new Date(Date.UTC(year!, month! - 1, day!));
   return `${shortDays[value.getUTCDay()]} ${day} ${shortMonths[month! - 1]}`;
 }
+
+export function savedMessage(date: LocalDate, time: LocalTime | null, today: LocalDate): string {
+  const day =
+    date === today
+      ? 'hoy'
+      : date === addDays(today, 1)
+        ? 'mañana'
+        : `el ${formatShortDate(date).toLowerCase()}`;
+  return `Guardada para ${day}${time ? ` a las ${formatTime12(time)}` : ''}`;
+}
 export function formatDayMonth(date: LocalDate): string {
   const [, month, day] = date.split('-').map(Number);
   return `${day} ${shortMonths[month! - 1]}`;

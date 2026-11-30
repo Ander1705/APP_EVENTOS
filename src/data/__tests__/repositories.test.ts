@@ -8,6 +8,7 @@ import {
   createTask,
   duplicateTask,
   listOverdue,
+  listPendingBetween,
   listTasksForDate,
   restoreTask,
   rescheduleTask,
@@ -225,6 +226,26 @@ describe('repositorios SQLite', () => {
         ['t1'],
       ),
     ).toEqual({ category_id: null });
+  });
+
+  test('lista pendientes en un rango de fechas en orden', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    for (const [id, date, time] of [
+      ['A', '2026-12-01', '09:00'],
+      ['B', '2026-12-01', null],
+      ['C', '2026-12-03', '08:50'],
+      ['D', '2026-12-08', '10:00'],
+      ['E', '2026-12-02', null],
+      ['F', '2026-11-30', null],
+    ] as const)
+      await createTask(db, { title: id, date, time }, 1, () => id);
+    await completeTask(db, 'E', 2);
+    expect((await listPendingBetween(db, '2026-12-01', '2026-12-07')).map(({ id }) => id)).toEqual([
+      'B',
+      'A',
+      'C',
+    ]);
   });
 
   test('subtareas conservan posición y alternan completado', async () => {

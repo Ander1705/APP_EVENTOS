@@ -217,3 +217,12 @@ export async function listOverdue(db: Db, today: LocalDate): Promise<Task[]> {
     )
   ).map(mapTask);
 }
+
+export async function listPendingBetween(db: Db, from: LocalDate, to: LocalDate): Promise<Task[]> {
+  return (
+    await db.getAllAsync<TaskRow>(
+      `${selectTask} WHERE status = 'pendiente' AND date >= ? AND date <= ? ORDER BY date, time IS NOT NULL, time, created_at`,
+      [from, to],
+    )
+  ).map(mapTask);
+}
