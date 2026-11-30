@@ -17,6 +17,7 @@ CREATE INDEX idx_tasks_date_status ON tasks (date, status);
 CREATE TABLE subtasks (id TEXT PRIMARY KEY NOT NULL, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, title TEXT NOT NULL CHECK (length(trim(title)) > 0), done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0,1)), position INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX idx_subtasks_task ON subtasks (task_id, position);
 INSERT INTO categories (id, name, color_key, position, created_at) VALUES ('cat_trabajo','Trabajo','trabajo',0,0), ('cat_estudio','Estudio','estudio',1,0), ('cat_personal','Personal','personal',2,0), ('cat_tramites','Trámites','tramites',3,0);`,
+  `CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);`,
 ];
 
 export async function migrate(db: Db): Promise<void> {

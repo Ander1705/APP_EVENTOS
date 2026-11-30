@@ -1,7 +1,16 @@
 import { SymbolView } from 'expo-symbols';
 import type { ColorValue } from 'react-native';
 import { dimensions } from '../theme/tokens';
-export type IconName = 'check' | 'close' | 'alarm' | 'error' | 'add' | 'schedule';
+export type IconName =
+  | 'check'
+  | 'close'
+  | 'alarm'
+  | 'error'
+  | 'add'
+  | 'schedule'
+  | 'settings'
+  | 'expand_more'
+  | 'expand_less';
 export function Icon({
   name,
   size = dimensions.iconDefault,

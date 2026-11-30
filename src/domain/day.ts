@@ -24,6 +24,61 @@ export function timeToMinutes(t: LocalTime): number {
   return hour! * 60 + minute!;
 }
 
+export function minutesToTime(minutes: number): LocalTime {
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+export function suggestTimes(nowMinutes: number): LocalTime[] {
+  const nextHour = Math.floor(nowMinutes / 60) + 1;
+  return Array.from({ length: Math.max(0, Math.min(3, 24 - nextHour)) }, (_, index) =>
+    minutesToTime((nextHour + index) * 60),
+  );
+}
+
+export const TOMORROW_SUGGESTED_TIMES: LocalTime[] = ['08:00', '12:00', '18:00'];
+export const DEFAULT_TIMEZONE = 'America/Bogota';
+
+export function formatTimeParts(t: LocalTime): { time: string; period: string } {
+  const [hourText, minute] = t.split(':');
+  const hour = Number(hourText);
+  return { time: `${hour % 12 || 12}:${minute}`, period: hour < 12 ? 'a. m.' : 'p. m.' };
+}
+
+export function overdueLabel(date: LocalDate, today: LocalDate): string {
+  if (date === addDays(today, -1)) return 'Ayer';
+  const months = [
+    'ene',
+    'feb',
+    'mar',
+    'abr',
+    'may',
+    'jun',
+    'jul',
+    'ago',
+    'sep',
+    'oct',
+    'nov',
+    'dic',
+  ];
+  const [, month, day] = date.split('-');
+  return `${Number(day)} ${months[Number(month) - 1]}`;
+}
+
+export function postpone(
+  task: { date: LocalDate; time: LocalTime | null },
+  kind: '10min' | '1h' | 'manana',
+  today: LocalDate,
+  nowMinutes: number,
+): { date: LocalDate; time: LocalTime | null } {
+  if (kind === 'manana') return { date: addDays(today, 1), time: task.time };
+  const base =
+    task.date === today && task.time ? Math.max(timeToMinutes(task.time), nowMinutes) : nowMinutes;
+  const target = base + (kind === '10min' ? 10 : 60);
+  return target >= 1440
+    ? { date: addDays(today, 1), time: minutesToTime(target - 1440) }
+    : { date: today, time: minutesToTime(target) };
+}
+
 export function addDays(date: LocalDate, days: number): LocalDate {
   const [year, month, day] = date.split('-').map(Number);
   const result = new Date(Date.UTC(year!, month! - 1, day! + days));

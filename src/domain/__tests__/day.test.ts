@@ -5,11 +5,17 @@ import {
   dayLoad,
   formatDayTitle,
   formatDuration,
+  formatTimeParts,
   formatTime12,
   getNextTask,
   getTaskMoment,
   relativeLabel,
   timeToMinutes,
+  minutesToTime,
+  suggestTimes,
+  TOMORROW_SUGGESTED_TIMES,
+  overdueLabel,
+  postpone,
   toLocalParts,
 } from '../day';
 import type { Task, TaskStatus } from '../types';
@@ -136,5 +142,51 @@ describe('lógica del día', () => {
     expect(formatDayTitle('2026-12-04')).toBe('Viernes 4 de diciembre');
     expect(formatDayTitle('2027-01-01')).toBe('Viernes 1 de enero');
     expect(formatDayTitle('2026-12-06')).toBe('Domingo 6 de diciembre');
+  });
+
+  it('sugiere horas en punto posteriores a la hora actual', () => {
+    expect(minutesToTime(635)).toBe('10:35');
+    expect(suggestTimes(575)).toEqual(['10:00', '11:00', '12:00']);
+    expect(suggestTimes(600)).toEqual(['11:00', '12:00', '13:00']);
+    expect(suggestTimes(1270)).toEqual(['22:00', '23:00']);
+    expect(suggestTimes(1410)).toEqual([]);
+    expect(suggestTimes(0)).toEqual(['01:00', '02:00', '03:00']);
+    expect(TOMORROW_SUGGESTED_TIMES).toEqual(['08:00', '12:00', '18:00']);
+  });
+
+  it('separa la hora de su periodo y etiqueta vencimientos', () => {
+    expect(formatTimeParts('15:20')).toEqual({ time: '3:20', period: 'p. m.' });
+    expect(formatTimeParts('09:05')).toEqual({ time: '9:05', period: 'a. m.' });
+    expect(overdueLabel('2026-11-29', '2026-11-30')).toBe('Ayer');
+    expect(overdueLabel('2026-11-27', '2026-11-30')).toBe('27 nov');
+    expect(overdueLabel('2026-10-31', '2026-11-30')).toBe('31 oct');
+  });
+
+  it('pospone tareas respetando hora actual y cambio de fecha', () => {
+    const today = '2026-11-30';
+    expect(postpone({ date: today, time: '10:00' }, '10min', today, 575)).toEqual({
+      date: today,
+      time: '10:10',
+    });
+    expect(postpone({ date: today, time: '10:00' }, '10min', today, 620)).toEqual({
+      date: today,
+      time: '10:30',
+    });
+    expect(postpone({ date: today, time: '10:00' }, '1h', today, 575)).toEqual({
+      date: today,
+      time: '11:00',
+    });
+    expect(postpone({ date: today, time: '23:55' }, '10min', today, 1430)).toEqual({
+      date: '2026-12-01',
+      time: '00:05',
+    });
+    expect(postpone({ date: today, time: null }, '1h', today, 575)).toEqual({
+      date: today,
+      time: '10:35',
+    });
+    expect(postpone({ date: today, time: '15:00' }, 'manana', today, 575)).toEqual({
+      date: '2026-12-01',
+      time: '15:00',
+    });
   });
 });

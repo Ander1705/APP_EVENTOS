@@ -1,48 +1,417 @@
-import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
+import {
+  addDays,
+  assignTurns,
+  dayLoad,
+  formatDayTitle,
+  formatTime12,
+  formatTimeParts,
+  getNextTask,
+  getTaskMoment,
+  overdueLabel,
+  postpone,
+  relativeLabel,
+  suggestTimes,
+  timeToMinutes,
+  TOMORROW_SUGGESTED_TIMES,
+} from '../domain/day';
+import type { LocalTime, Task } from '../domain/types';
+import { ValidationError } from '../domain/validation';
+import { useTasksStore } from '../features/tasks/store';
+import { useSettingsStore } from '../features/settings/store';
+import { BottomSheet } from '../ui/components/BottomSheet';
 import { Button } from '../ui/components/Button';
+import { Chip } from '../ui/components/Chip';
+import { Fab } from '../ui/components/Fab';
 import { FaroText } from '../ui/components/FaroText';
+import { IconButton } from '../ui/components/IconButton';
+import { LedDisplay } from '../ui/components/LedDisplay';
 import { Screen } from '../ui/components/Screen';
+import { TaskTicket } from '../ui/components/TaskTicket';
+import { TextField } from '../ui/components/TextField';
+import { useTheme } from '../ui/theme/ThemeProvider';
 import { space } from '../ui/theme/tokens';
-import { listCategories } from '../data/categories';
+
+type Sheet = 'new' | 'postpone' | 'settings' | null;
 
 export default function HomeScreen() {
   const db = useSQLiteContext();
-  const [categoryCount, setCategoryCount] = useState<number | null>(null);
+  const { priority: priorityColors } = useTheme();
+  const {
+    today,
+    nowMinutes,
+    todayTasks,
+    overdue,
+    tomorrowFirst,
+    categories,
+    refresh,
+    addTask,
+    complete,
+    cancel,
+    reschedule,
+  } = useTasksStore();
+  const { themeMode, setThemeMode } = useSettingsStore();
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [title, setTitle] = useState('');
+  const [selectedDay, setSelectedDay] = useState<'today' | 'tomorrow'>('today');
+  const [selectedTime, setSelectedTime] = useState<LocalTime | null>(null);
+  const [formError, setFormError] = useState<string>();
+  const [showFinished, setShowFinished] = useState(false);
+
+  const refreshToday = useCallback(() => {
+    void refresh(db);
+  }, [db, refresh]);
   useEffect(() => {
-    void listCategories(db).then((categories) => setCategoryCount(categories.length));
-  }, [db]);
+    refreshToday();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshToday();
+    });
+    const timer = setInterval(refreshToday, 60_000);
+    return () => {
+      subscription.remove();
+      clearInterval(timer);
+    };
+  }, [refreshToday]);
+
+  const openNew = () => {
+    setTitle('');
+    setSelectedDay('today');
+    setSelectedTime(null);
+    setFormError(undefined);
+    setSheet('new');
+  };
+  const next = getNextTask(todayTasks);
+  const load = dayLoad(todayTasks);
+  const turns = assignTurns(todayTasks);
+  const finished = todayTasks.filter((task) => task.status !== 'pendiente');
+  const categoryFor = (task: Task) =>
+    categories.find((category) => category.id === task.categoryId);
+  const nextCategory = next ? categoryFor(next)?.name : undefined;
+  const displayTime = next?.time ? formatTimeParts(next.time) : null;
+
+  const save = async () => {
+    try {
+      const date = today ? (selectedDay === 'today' ? today : addDays(today, 1)) : null;
+      if (!date) return;
+      await addTask(db, { title, date, time: selectedTime });
+      setSheet(null);
+      setTitle('');
+    } catch (error) {
+      if (error instanceof ValidationError) setFormError(error.message);
+    }
+  };
+
+  const postponeNext = async (kind: '10min' | '1h' | 'manana') => {
+    if (!next || !today) return;
+    const result = postpone(next, kind, today, nowMinutes);
+    await reschedule(db, next.id, result.date, result.time);
+    setSheet(null);
+  };
+  const timeOptions = selectedDay === 'today' ? suggestTimes(nowMinutes) : TOMORROW_SUGGESTED_TIMES;
+  const themeOptions = [
+    ['system', 'Sistema'],
+    ['light', 'Claro'],
+    ['dark', 'Oscuro'],
+  ] as const;
+
   return (
-    <Screen>
+    <Screen
+      scroll
+      modalOpen={sheet !== null}
+      overlay={
+        <>
+          <Fab accessibilityLabel="Nueva tarea" onPress={openNew} />
+          <BottomSheet
+            visible={sheet !== null}
+            onClose={() => setSheet(null)}
+            title={sheet === 'new' ? 'Nueva tarea' : sheet === 'postpone' ? 'Posponer' : 'Ajustes'}>
+            {sheet === 'new' ? (
+              <>
+                <TextField
+                  label="¿Qué tienes que hacer?"
+                  value={title}
+                  onChangeText={(value) => {
+                    setTitle(value);
+                    setFormError(undefined);
+                  }}
+                  autoFocus
+                  maxLength={200}
+                  error={formError}
+                />
+                <View style={styles.chipRow}>
+                  {(['today', 'tomorrow'] as const).map((day) => (
+                    <Chip
+                      key={day}
+                      label={day === 'today' ? 'Hoy' : 'Mañana'}
+                      selected={selectedDay === day}
+                      onPress={() => {
+                        setSelectedDay(day);
+                        setSelectedTime(null);
+                      }}
+                    />
+                  ))}
+                </View>
+                <View style={styles.chipRow}>
+                  <Chip
+                    label="Sin hora"
+                    selected={selectedTime === null}
+                    onPress={() => setSelectedTime(null)}
+                  />
+                  {timeOptions.map((time) => (
+                    <Chip
+                      key={time}
+                      label={formatTime12(time)}
+                      selected={selectedTime === time}
+                      onPress={() => setSelectedTime(time)}
+                    />
+                  ))}
+                </View>
+                <View style={styles.sheetActions}>
+                  <Button variant="ghost" label="Cancelar" onPress={() => setSheet(null)} />
+                  <Button
+                    label="Guardar tarea"
+                    disabled={!title.trim()}
+                    onPress={() => void save()}
+                  />
+                </View>
+              </>
+            ) : null}
+            {sheet === 'postpone' ? (
+              <View style={styles.postponeActions}>
+                <Button
+                  variant="secondary"
+                  label="10 minutos"
+                  onPress={() => void postponeNext('10min')}
+                />
+                <Button
+                  variant="secondary"
+                  label="1 hora"
+                  onPress={() => void postponeNext('1h')}
+                />
+                <Button
+                  variant="secondary"
+                  label="Mañana"
+                  onPress={() => void postponeNext('manana')}
+                />
+              </View>
+            ) : null}
+            {sheet === 'settings' ? (
+              <>
+                <FaroText variant="headline">Tema</FaroText>
+                <View style={styles.chipRow}>
+                  {themeOptions.map(([mode, label]) => (
+                    <Chip
+                      key={mode}
+                      label={label}
+                      selected={themeMode === mode}
+                      onPress={() => void setThemeMode(db, mode)}
+                    />
+                  ))}
+                </View>
+              </>
+            ) : null}
+          </BottomSheet>
+        </>
+      }>
       <View style={styles.content}>
-        <FaroText variant="largeTitle" accessibilityRole="header">
-          Faro
-        </FaroText>
-        <FaroText variant="body" tone="secondary">
-          Fase 1: sistema de diseño.
-        </FaroText>
-        <FaroText variant="footnote" tone="secondary">
-          {categoryCount === null
-            ? 'Base de datos lista · …'
-            : `Base de datos lista · ${categoryCount} categorías`}
-        </FaroText>
-        <Button
-          variant="secondary"
-          label="Ver componentes"
-          onPress={() => router.push('/catalogo')}
-        />
+        <View style={styles.header}>
+          <View style={styles.headerText}>
+            <FaroText variant="largeTitle" accessibilityRole="header">
+              Hoy
+            </FaroText>
+            {today ? (
+              <FaroText variant="callout" tone="secondary">
+                {formatDayTitle(today)}
+              </FaroText>
+            ) : null}
+          </View>
+          <IconButton
+            icon="settings"
+            accessibilityLabel="Ajustes"
+            onPress={() => setSheet('settings')}
+          />
+        </View>
+        {load.count > 0 ? (
+          <FaroText
+            variant="footnote"
+            tone="tertiary"
+            style={load.overloaded ? { color: priorityColors.media } : undefined}>
+            {`${load.count} ${load.count === 1 ? 'tarea' : 'tareas'}${load.minutes > 0 ? ` · ${formatDuration(load.minutes)}` : ''}${load.overloaded ? ' · Día muy lleno' : ''}`}
+          </FaroText>
+        ) : null}
+
+        {next ? (
+          <LedDisplay
+            time={displayTime?.time ?? 'HOY'}
+            period={displayTime ? (displayTime.period === 'a. m.' ? 'AM' : 'PM') : undefined}
+            title={next.title}
+            meta={`${nextCategory ? `${nextCategory} · ` : ''}${next.time ? relativeLabel(timeToMinutes(next.time), nowMinutes) : 'Todo el día'}`}
+            actions={
+              <>
+                <Button label="Hecho" icon="check" onPress={() => void complete(db, next.id)} />
+                <Button
+                  variant="secondary"
+                  label="Posponer"
+                  icon="schedule"
+                  onPress={() => setSheet('postpone')}
+                />
+              </>
+            }
+          />
+        ) : null}
+        {!next && todayTasks.length > 0 ? (
+          <LedDisplay
+            time="LISTO"
+            title="Todo hecho por hoy"
+            meta={
+              tomorrowFirst
+                ? `Mañana: ${tomorrowFirst.title}${tomorrowFirst.time ? ` a las ${formatTime12(tomorrowFirst.time)}` : ''}`
+                : 'Mañana está libre'
+            }
+          />
+        ) : null}
+        {todayTasks.length === 0 && overdue.length === 0 ? (
+          <View style={styles.empty}>
+            <LedDisplay time="--:--" off />
+            <FaroText variant="title" accessibilityRole="header">
+              Hoy está libre.
+            </FaroText>
+            <FaroText variant="body" tone="secondary" style={styles.emptyDescription}>
+              Anota lo que tengas pendiente y Faro te avisa a tiempo.
+            </FaroText>
+            <Button label="Planear algo" icon="add" onPress={openNew} />
+          </View>
+        ) : null}
+
+        {overdue.length > 0 ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <FaroText variant="headline" accessibilityRole="header">
+                Vencidas
+              </FaroText>
+              <FaroText variant="footnote" tone="tertiary">
+                {String(overdue.length)}
+              </FaroText>
+            </View>
+            {overdue.map((task) => {
+              const category = categoryFor(task);
+              return (
+                <View key={task.id} style={styles.taskGroup}>
+                  <TaskTicket
+                    state="vencida"
+                    title={task.title}
+                    meta="Reprograma o cancela"
+                    time={today ? overdueLabel(task.date, today) : task.date}
+                    categoryName={category?.name}
+                    categoryKey={category?.colorKey}
+                    priority={task.priority !== 'media' ? task.priority : undefined}
+                    alarm={task.alarmMode}
+                  />
+                  <View style={styles.chipRow}>
+                    <Chip
+                      label="Hoy"
+                      onPress={() => today && void reschedule(db, task.id, today, task.time)}
+                    />
+                    <Chip
+                      label="Mañana"
+                      onPress={() =>
+                        today && void reschedule(db, task.id, addDays(today, 1), task.time)
+                      }
+                    />
+                    <Chip label="Cancelar" onPress={() => void cancel(db, task.id)} />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {todayTasks.some((task) => task.status === 'pendiente') ? (
+          <View style={styles.section}>
+            <FaroText variant="headline" accessibilityRole="header">
+              Tu día
+            </FaroText>
+            {todayTasks
+              .filter((task) => task.status === 'pendiente')
+              .map((task) => {
+                const category = categoryFor(task);
+                const parts = task.time ? formatTimeParts(task.time) : null;
+                return (
+                  <TaskTicket
+                    key={task.id}
+                    turn={turns.get(task.id)}
+                    state={getTaskMoment(task, today!, next?.id ?? null)}
+                    title={task.title}
+                    meta={
+                      task.time
+                        ? relativeLabel(timeToMinutes(task.time), nowMinutes)
+                        : 'Todo el día'
+                    }
+                    time={parts?.time}
+                    timeSuffix={parts?.period}
+                    categoryName={category?.name}
+                    categoryKey={category?.colorKey}
+                    priority={task.priority !== 'media' ? task.priority : undefined}
+                    alarm={task.alarmMode}
+                  />
+                );
+              })}
+          </View>
+        ) : null}
+
+        {finished.length > 0 ? (
+          <View style={styles.section}>
+            <Button
+              variant="ghost"
+              label={`${showFinished ? 'Ocultar' : 'Hechas hoy'} (${finished.length})`}
+              icon={showFinished ? 'expand_less' : 'expand_more'}
+              onPress={() => setShowFinished(!showFinished)}
+            />
+            {showFinished
+              ? finished.map((task) => {
+                  const category = categoryFor(task);
+                  return (
+                    <TaskTicket
+                      key={task.id}
+                      turn={turns.get(task.id)}
+                      state={task.status}
+                      title={task.title}
+                      meta={task.status === 'hecha' ? 'Hecha hoy' : 'Cancelada'}
+                      time={task.time ? formatTimeParts(task.time).time : 'Todo el día'}
+                      categoryName={category?.name}
+                      categoryKey={category?.colorKey}
+                      priority={task.priority !== 'media' ? task.priority : undefined}
+                      alarm={task.alarmMode}
+                    />
+                  );
+                })
+              : null}
+          </View>
+        ) : null}
       </View>
     </Screen>
   );
 }
+
+function formatDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return remainder ? `${hours} h ${remainder} min` : `${hours} h`;
+}
+
 const styles = StyleSheet.create({
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-    padding: space.xl,
-    gap: space.md,
-  },
+  content: { flex: 1, gap: space.md, padding: space.md },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerText: { gap: space.xxs },
+  section: { gap: space.sm, marginTop: space.sm },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  taskGroup: { gap: space.xs },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.xs },
+  postponeActions: { gap: space.xs },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md },
+  emptyDescription: { textAlign: 'center' },
 });

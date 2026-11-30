@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { createCategory, deleteCategory, listCategories } from '../categories';
 import { migrate } from '../database';
+import { getThemeMode, setSetting, setThemeMode } from '../settings';
 import {
   cancelTask,
   completeTask,
@@ -21,7 +22,7 @@ describe('repositorios SQLite', () => {
     const db = await createSqlJsDb();
     await migrate(db);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 1,
+      user_version: 2,
     });
     expect(await listCategories(db)).toMatchObject([
       { name: 'Trabajo', position: 0 },
@@ -32,8 +33,18 @@ describe('repositorios SQLite', () => {
     await migrate(db);
     expect(await listCategories(db)).toHaveLength(4);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 1,
+      user_version: 2,
     });
+  });
+
+  test('guarda y valida la preferencia de tema', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    expect(await getThemeMode(db)).toBe('system');
+    await setThemeMode(db, 'dark');
+    expect(await getThemeMode(db)).toBe('dark');
+    await setSetting(db, 'theme', 'azul');
+    expect(await getThemeMode(db)).toBe('system');
   });
 
   test('creación, validación, orden y estados de tareas', async () => {

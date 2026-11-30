@@ -120,8 +120,10 @@ export const motion = {
   ticketPressScale: 0.98,
 } as const;
 export const touch = { minTarget: 48 } as const;
+export const shadow = { fab: '0px 8px 24px rgba(0,0,0,0.45)' } as const;
 export const dimensions = {
   buttonLarge: 56,
+  fab: 60,
   iconDefault: 24,
   buttonIcon: 20,
   ledTextShadow: 12,

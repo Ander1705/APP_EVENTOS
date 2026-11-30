@@ -21,17 +21,19 @@ export function TaskTicket({
   title,
   meta,
   time,
+  timeSuffix,
   state,
   alarm,
   priority,
   onPress,
 }: {
   turn?: number;
-  categoryKey: 'trabajo' | 'estudio' | 'personal' | 'tramites';
-  categoryName: string;
+  categoryKey?: 'trabajo' | 'estudio' | 'personal' | 'tramites';
+  categoryName?: string;
   title: string;
   meta: string;
-  time: string;
+  time?: string;
+  timeSuffix?: string;
   state: State;
   alarm?: boolean;
   priority?: 'alta' | 'media' | 'baja';
@@ -62,7 +64,10 @@ export function TaskTicket({
         </FaroText>
         <View
           importantForAccessibility="no"
-          style={[styles.categoryDot, { backgroundColor: categoryColors[categoryKey] }]}
+          style={[
+            styles.categoryDot,
+            { backgroundColor: categoryKey ? categoryColors[categoryKey] : colors.textTertiary },
+          ]}
         />
       </View>
       <View style={styles.center}>
@@ -91,7 +96,11 @@ export function TaskTicket({
             tone={done ? 'tertiary' : 'secondary'}
             numberOfLines={1}
             style={styles.meta}>
-            {categoryName} {'\u00b7'} {meta}
+            {categoryName
+              ? meta === 'Todo el día'
+                ? `${meta} · ${categoryName}`
+                : `${categoryName} · ${meta}`
+              : meta}
           </FaroText>
         </View>
       </View>
@@ -104,9 +113,16 @@ export function TaskTicket({
           />
         ) : null}
         <View style={styles.time}>
-          <FaroText variant="mono" style={{ color: done ? colors.textTertiary : timeColor }}>
-            {time}
-          </FaroText>
+          {time ? (
+            <FaroText variant="mono" style={{ color: done ? colors.textTertiary : timeColor }}>
+              {time}
+            </FaroText>
+          ) : null}
+          {timeSuffix ? (
+            <FaroText variant="label" tone="tertiary">
+              {timeSuffix}
+            </FaroText>
+          ) : null}
           {priority ? (
             <View style={done ? styles.donePriority : undefined}>
               <PriorityChip priority={priority} showLabel={false} />
@@ -122,7 +138,7 @@ export function TaskTicket({
     <Animated.View style={animated}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${turn !== undefined ? `Turno ${turn}. ` : ''}${title}. ${labels[state]}. ${time}. Categor\u00eda ${categoryName}${priority ? `. Prioridad ${priority}` : ''}${alarm ? '. Con alarma' : ''}`}
+        accessibilityLabel={`${turn !== undefined ? `Turno ${turn}. ` : ''}${title}. ${labels[state]}. ${time}.${categoryName ? ` Categor\u00eda ${categoryName}` : ''}${priority ? `. Prioridad ${priority}` : ''}${alarm ? '. Con alarma' : ''}`}
         onPressIn={() => scale.set(motion.ticketPressScale)}
         onPressOut={() => scale.set(1)}
         onPress={onPress}

@@ -86,6 +86,10 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 
 **UUID**: un identificador aleatorio tan largo que en la práctica nunca se repite (ej. `3f1c...`). Sirve para que dos celulares no generen el mismo id.
 
+**Estado global (Zustand)**: un "almacén" de datos que comparten varias partes de la app. La pantalla Hoy lee de ahí las tareas del día; cuando guardas o completas una tarea, el almacén se actualiza y todo lo que lo usa se vuelve a dibujar solo.
+
+**AppState**: el aviso de React Native de que la app pasó a primer plano o a segundo plano. Hoy lo usa para recargar las tareas al volver a la app (por ejemplo, si cambió el día mientras estaba cerrada).
+
 **Prueba automática (Jest)**: un programa pequeño que llama a nuestras funciones con datos conocidos y comprueba que el resultado es el esperado (`npm test`). En las pruebas de la base de datos se usa `sql.js`, que es SQLite real compilado para correr en el computador.
 
 **Git hook (`commit-msg`)**: un script que git ejecuta antes de aceptar un commit. El nuestro rechaza mensajes con firmas o atribuciones. Vive en `.git/hooks/`, que no se sube al repositorio, así que hay que reinstalarlo si se clona el proyecto en otro lado.
@@ -111,8 +115,11 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 | 2026-11-30 | Revisión visual con el Chromium de Playwright | El computador no tiene Chrome ni Edge | Instalar Chrome |
 | 2026-11-30 | La ficha muestra el número de turno del día ("03") y la categoría completa | Los códigos tipo "P-01" o "TRÁM" no se entendían y obligaban a recordar | Códigos abreviados, solo un punto de color |
 | 2026-11-30 | Vibración solo en lo importante: acción principal, completar, cancelar y soltar la hoja | Vibrar en cada toque se vuelve ruido | Vibrar en todos los toques |
-| 2026-12-01 | Base de datos con expo-sqlite directo, SQL escrito a mano y migraciones con `PRAGMA user_version` | Es la API oficial y estable del SDK 58; son pocas tablas; el SQL sirve después para el backend en Go con PostgreSQL | Drizzle ORM (su guía para Expo usa versiones preliminares y más configuración) |
-| 2026-12-01 | Teclado con `KeyboardAvoidingView` de React Native (`behavior="padding"`) | Es lo que recomienda primero la guía de Expo para Android edge-to-edge y no agrega dependencias | `react-native-keyboard-controller` (plan B si se queda corto); `useAnimatedKeyboard` está deprecado |
+| 2026-11-30 | Base de datos con expo-sqlite directo, SQL escrito a mano y migraciones con `PRAGMA user_version` | Es la API oficial y estable del SDK 58; son pocas tablas; el SQL sirve después para el backend en Go con PostgreSQL | Drizzle ORM (su guía para Expo usa versiones preliminares y más configuración) |
+| 2026-11-30 | Tema elegible por el usuario (Sistema, Claro u Oscuro) y guardado en la tabla `settings` | El usuario quiere los dos modos y cambiarlos a voluntad, no solo seguir al celular | Solo seguir el modo del sistema |
+| 2026-11-30 | Estado global con Zustand | Varias partes de la pantalla (y después varias pantallas) leen las mismas tareas; un almacén compartido evita pasar datos de componente en componente | Estado local de React en cada pantalla |
+| 2026-11-30 | No mostrar "te aviso a las…" hasta la Fase 3 | Prometer un aviso que todavía no existe rompe la confianza, que es la promesa central de Faro | Mostrar la frase desde ya |
+| 2026-11-30 | Teclado con `KeyboardAvoidingView` de React Native (`behavior="padding"`) | Es lo que recomienda primero la guía de Expo para Android edge-to-edge y no agrega dependencias | `react-native-keyboard-controller` (plan B si se queda corto); `useAnimatedKeyboard` está deprecado |
 | 2026-11-30 | Versión web como aplicación de una sola página (`web.output: "single"`) | El renderizado en servidor no conoce el modo oscuro del sistema y dibujaba siempre el claro | `"server"` (para sitios web) |
 
 ## Errores y aprendizajes
