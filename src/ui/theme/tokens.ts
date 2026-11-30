@@ -99,6 +99,7 @@ export const type = {
   label: { fontFamily: font.semibold, fontSize: 12, lineHeight: 16, letterSpacing: 0.6 },
   mono: { fontFamily: font.monoBold, fontSize: 16, lineHeight: 20 },
   monoSmall: { fontFamily: font.mono, fontSize: 12, lineHeight: 16 },
+  turn: { fontFamily: font.monoBold, fontSize: 20, lineHeight: 24 },
 } as const;
 export type TextVariant = keyof typeof type;
 export const motion = {
@@ -136,12 +137,12 @@ export const dimensions = {
   border: 1,
   priorityDimOpacity: 0.22,
   priorityBorderOpacity: 0.4,
+  priorityDoneOpacity: 0.5,
   ticketMinHeight: 64,
   ticketHorizontal: 14,
-  ticketCategoryWidth: 58,
+  ticketTurnWidth: 44,
   ticketAlarmVertical: 1,
   ticketAlarmHorizontal: 5,
-  ticketDoneOpacity: 0.45,
   ticketAlarmBorderOpacity: 0.5,
   statusIcon: 16,
   fieldMinHeight: 48,

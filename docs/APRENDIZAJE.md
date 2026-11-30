@@ -93,6 +93,9 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 | 2026-11-30 | Rojo LED reservado para lo que sigue, la acción principal y el modo alarma | Si todo es rojo, nada parece urgente | Rojo como color general |
 | 2026-11-30 | Hoja inferior propia (Reanimated + Gesture Handler) en vez de la hoja nativa de Expo Router | La nativa no permite el vidrio borroso ni controlar la animación | `presentation: 'formSheet'`, `@expo/ui` ModalBottomSheet |
 | 2026-11-30 | Revisión visual con el Chromium de Playwright | El computador no tiene Chrome ni Edge | Instalar Chrome |
+| 2026-11-30 | La ficha muestra el número de turno del día ("03") y la categoría completa | Los códigos tipo "P-01" o "TRÁM" no se entendían y obligaban a recordar | Códigos abreviados, solo un punto de color |
+| 2026-11-30 | Vibración solo en lo importante: acción principal, completar, cancelar y soltar la hoja | Vibrar en cada toque se vuelve ruido | Vibrar en todos los toques |
+| 2026-11-30 | Versión web como aplicación de una sola página (`web.output: "single"`) | El renderizado en servidor no conoce el modo oscuro del sistema y dibujaba siempre el claro | `"server"` (para sitios web) |
 
 ## Errores y aprendizajes
 

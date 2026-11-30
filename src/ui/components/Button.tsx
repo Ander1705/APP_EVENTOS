@@ -76,7 +76,7 @@ export function Button({
       }}
       onPress={() => {
         if (!disabled) {
-          haptic('press');
+          if (variant === 'primary') haptic('press');
           onPress?.();
         }
       }}

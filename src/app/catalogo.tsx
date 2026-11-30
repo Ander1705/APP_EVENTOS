@@ -12,19 +12,19 @@ import { dimensions, space } from '../ui/theme/tokens';
 
 const tickets = [
   {
-    code: 'P-01',
+    turn: undefined,
     categoryKey: 'personal',
-    categoryShort: 'PERS',
+    categoryName: 'Personal',
     title: 'Llamar al casero',
-    meta: 'Ayer · reprogramar o cancelar',
+    meta: `Ayer \u00b7 reprogramar o cancelar`,
     time: 'Ayer',
     state: 'vencida',
     priority: 'media',
   },
   {
-    code: 'R-01',
+    turn: 1,
     categoryKey: 'tramites',
-    categoryShort: 'TRÁM',
+    categoryName: 'Tr\u00e1mites',
     title: 'Pagar recibo de la luz',
     meta: 'Hecha a las 8:12',
     time: '8:00',
@@ -32,28 +32,28 @@ const tickets = [
     priority: 'alta',
   },
   {
-    code: 'T-01',
+    turn: 2,
     categoryKey: 'trabajo',
-    categoryShort: 'TRAB',
+    categoryName: 'Trabajo',
     title: 'Daily con el equipo',
     meta: 'En 25 min',
     time: '10:00',
     state: 'ahora',
   },
   {
-    code: 'E-02',
+    turn: 3,
     categoryKey: 'estudio',
-    categoryShort: 'ESTU',
-    title: 'Entregar taller de cálculo',
-    meta: '1 h · 2 de 3 pasos',
+    categoryName: 'Estudio',
+    title: 'Entregar taller de c\u00e1lculo',
+    meta: `1 h \u00b7 2 de 3 pasos`,
     time: '11:59',
     state: 'pendiente',
     priority: 'alta',
   },
   {
-    code: 'P-02',
+    turn: 4,
     categoryKey: 'personal',
-    categoryShort: 'PERS',
+    categoryName: 'Personal',
     title: 'Cita EPS medicina general',
     meta: 'Cra. 15 # 93-40',
     time: '3:20',
@@ -62,9 +62,9 @@ const tickets = [
     priority: 'media',
   },
   {
-    code: 'M-01',
+    turn: 5,
     categoryKey: 'personal',
-    categoryShort: 'PERS',
+    categoryName: 'Personal',
     title: 'Recoger los zapatos',
     meta: 'Cancelada',
     time: '5:30',
@@ -79,12 +79,13 @@ export default function CatalogoScreen() {
   return (
     <Screen
       scroll
+      modalOpen={sheetVisible}
       overlay={
         <BottomSheet
           visible={sheetVisible}
           onClose={() => setSheetVisible(false)}
           title="Nueva tarea">
-          <TextField label="Título" value="" autoFocus={false} />
+          <TextField label={'T\u00edtulo'} value="" autoFocus={false} />
           <View style={styles.row}>
             <Button variant="ghost" label="Cancelar" onPress={() => setSheetVisible(false)} />
             <Button label="Guardar tarea" onPress={() => setSheetVisible(false)} />
@@ -94,7 +95,7 @@ export default function CatalogoScreen() {
       <View style={styles.page}>
         <View style={styles.group}>
           <FaroText variant="largeTitle" accessibilityRole="header">
-            Catálogo
+            {'Cat\u00e1logo'}
           </FaroText>
           <FaroText variant="callout" tone="secondary">
             Lunes 30 de noviembre
@@ -106,7 +107,9 @@ export default function CatalogoScreen() {
             time={alternate ? '15:20' : '10:00'}
             title={alternate ? 'Cita EPS medicina general' : 'Daily con el equipo'}
             meta={
-              alternate ? 'Personal · en 5 h · alarma' : 'Trabajo · en 25 min · avisos 9:00 y 9:50'
+              alternate
+                ? `Personal \u00b7 en 5 h \u00b7 alarma`
+                : `Trabajo \u00b7 en 25 min \u00b7 avisos 9:00 y 9:50`
             }
             actions={
               <>
@@ -120,7 +123,7 @@ export default function CatalogoScreen() {
         <View style={styles.group}>
           <FaroText variant="title">Fichas de turno</FaroText>
           {tickets.map((ticket) => (
-            <TaskTicket key={ticket.code} {...ticket} onPress={() => undefined} />
+            <TaskTicket key={ticket.title} {...ticket} onPress={() => undefined} />
           ))}
         </View>
         <View style={styles.group}>
@@ -142,16 +145,16 @@ export default function CatalogoScreen() {
         <View style={styles.group}>
           <FaroText variant="title">Campo de texto</FaroText>
           <TextField
-            label="Título"
+            label={'T\u00edtulo'}
             value=""
             placeholder="Ej. Pagar el recibo del agua"
-            helper="Lo único obligatorio."
+            helper={'Lo \u00fanico obligatorio.'}
           />
-          <TextField label="Descripción" value="" multiline />
+          <TextField label={'Descripci\u00f3n'} value="" multiline />
           <TextField
             label="Hora"
             value="25:90"
-            error="Esa hora no existe. Usa el formato 3:20 p. m."
+            error={'Esa hora no existe. Usa el formato 3:20 p. m.'}
           />
         </View>
         <View style={styles.group}>
@@ -162,6 +165,7 @@ export default function CatalogoScreen() {
     </Screen>
   );
 }
+
 const styles = StyleSheet.create({
   page: { gap: space.xxl, padding: space.md, paddingBottom: dimensions.scrollBottom },
   group: { gap: space.sm },

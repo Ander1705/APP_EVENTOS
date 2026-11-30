@@ -11,13 +11,13 @@ import { FaroText } from './FaroText';
 import { GlassPanel } from './GlassPanel';
 import { Icon } from './Icon';
 import { PriorityChip } from './PriorityChip';
-import { haptic } from '../haptics';
 
 type State = 'pendiente' | 'ahora' | 'hecha' | 'cancelada' | 'vencida';
+
 export function TaskTicket({
-  code,
+  turn,
   categoryKey,
-  categoryShort,
+  categoryName,
   title,
   meta,
   time,
@@ -26,9 +26,9 @@ export function TaskTicket({
   priority,
   onPress,
 }: {
-  code: string;
+  turn?: number;
   categoryKey: 'trabajo' | 'estudio' | 'personal' | 'tramites';
-  categoryShort: string;
+  categoryName: string;
   title: string;
   meta: string;
   time: string;
@@ -55,18 +55,25 @@ export function TaskTicket({
   const timeColor =
     state === 'ahora' ? led.on : state === 'vencida' ? colors.danger : colors.textPrimary;
   const content = (
-    <GlassPanel
-      tone={tone}
-      style={[styles.ticket, { opacity: done ? dimensions.ticketDoneOpacity : 1 }]}>
+    <GlassPanel tone={tone} style={styles.ticket}>
       <View style={styles.category}>
-        <FaroText variant="label" numberOfLines={1} style={{ color: categoryColors[categoryKey] }}>
-          {categoryShort}
+        <FaroText variant="turn" style={{ color: done ? colors.textTertiary : colors.textPrimary }}>
+          {turn !== undefined ? String(turn).padStart(2, '0') : '\u2013'}
         </FaroText>
-        <FaroText variant="mono">{code}</FaroText>
+        <View
+          importantForAccessibility="no"
+          style={[styles.categoryDot, { backgroundColor: categoryColors[categoryKey] }]}
+        />
       </View>
       <View style={styles.center}>
         <View style={styles.titleRow}>
-          <FaroText variant="headline" numberOfLines={2} style={done ? styles.strike : undefined}>
+          <FaroText
+            variant="headline"
+            numberOfLines={2}
+            style={{
+              ...(done ? styles.strike : {}),
+              color: done ? colors.textTertiary : colors.textPrimary,
+            }}>
             {title}
           </FaroText>
         </View>
@@ -79,8 +86,12 @@ export function TaskTicket({
               </FaroText>
             </View>
           ) : null}
-          <FaroText variant="footnote" tone="secondary" numberOfLines={1} style={styles.meta}>
-            {meta}
+          <FaroText
+            variant="footnote"
+            tone={done ? 'tertiary' : 'secondary'}
+            numberOfLines={1}
+            style={styles.meta}>
+            {categoryName} {'\u00b7'} {meta}
           </FaroText>
         </View>
       </View>
@@ -93,36 +104,35 @@ export function TaskTicket({
           />
         ) : null}
         <View style={styles.time}>
-          <FaroText variant="mono" style={{ color: timeColor }}>
+          <FaroText variant="mono" style={{ color: done ? colors.textTertiary : timeColor }}>
             {time}
           </FaroText>
-          {priority ? <PriorityChip priority={priority} showLabel={false} /> : null}
+          {priority ? (
+            <View style={done ? styles.donePriority : undefined}>
+              <PriorityChip priority={priority} showLabel={false} />
+            </View>
+          ) : null}
         </View>
       </View>
     </GlassPanel>
   );
+
   if (!onPress) return content;
   return (
     <Animated.View style={animated}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${title}. ${labels[state]}. ${time}. Categoría ${categoryShort}${priority ? `. Prioridad ${priority}` : ''}${alarm ? '. Con alarma' : ''}`}
-        onPressIn={() => {
-          scale.set(motion.ticketPressScale);
-        }}
-        onPressOut={() => {
-          scale.set(1);
-        }}
-        onPress={() => {
-          haptic('press');
-          onPress();
-        }}
+        accessibilityLabel={`${turn !== undefined ? `Turno ${turn}. ` : ''}${title}. ${labels[state]}. ${time}. Categor\u00eda ${categoryName}${priority ? `. Prioridad ${priority}` : ''}${alarm ? '. Con alarma' : ''}`}
+        onPressIn={() => scale.set(motion.ticketPressScale)}
+        onPressOut={() => scale.set(1)}
+        onPress={onPress}
         style={{ minHeight: touch.minTarget }}>
         {content}
       </Pressable>
     </Animated.View>
   );
 }
+
 const styles = StyleSheet.create({
   ticket: {
     minHeight: dimensions.ticketMinHeight,
@@ -132,11 +142,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.xs,
   },
-  category: { width: dimensions.ticketCategoryWidth },
+  category: { width: dimensions.ticketTurnWidth, alignItems: 'center', gap: space.xxs },
+  categoryDot: {
+    width: dimensions.priorityDotSize,
+    height: dimensions.priorityDotSize,
+    borderRadius: radius.pill,
+  },
   center: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xxs },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: space.xxs },
   meta: { flex: 1 },
+  donePriority: { opacity: dimensions.priorityDoneOpacity },
   strike: { textDecorationLine: 'line-through' },
   alarm: {
     borderRadius: radius.sm,

@@ -20,13 +20,18 @@ export function Screen({
   children,
   scroll = false,
   overlay,
-}: PropsWithChildren<{ scroll?: boolean; overlay?: ReactNode }>) {
+  modalOpen = false,
+}: PropsWithChildren<{ scroll?: boolean; overlay?: ReactNode; modalOpen?: boolean }>) {
   const { colors, scheme } = useTheme();
   const target = useRef<ComponentRef<typeof View>>(null);
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
       <BlurTargetContext.Provider value={target}>
-        <BlurTargetView ref={target} style={styles.root}>
+        <BlurTargetView
+          ref={target}
+          importantForAccessibility={modalOpen ? 'no-hide-descendants' : 'auto'}
+          accessibilityElementsHidden={modalOpen}
+          style={styles.root}>
           <View
             pointerEvents="none"
             style={[styles.glow, { backgroundImage: colors.bgGlow } as object]}
