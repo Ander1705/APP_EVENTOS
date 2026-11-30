@@ -1,4 +1,10 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type AccessibilityActionEvent,
+  type AccessibilityActionInfo,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -27,6 +33,8 @@ export function TaskTicket({
   alarm,
   priority,
   onPress,
+  accessibilityActions,
+  onAccessibilityAction,
 }: {
   turn?: number;
   categoryKey?: CategoryColorKey;
@@ -39,6 +47,8 @@ export function TaskTicket({
   alarm?: boolean;
   priority?: 'alta' | 'media' | 'baja';
   onPress?: () => void;
+  accessibilityActions?: AccessibilityActionInfo[];
+  onAccessibilityAction?: (event: AccessibilityActionEvent) => void;
 }) {
   const { colors, category: categoryColors, led } = useTheme();
   const reduced = useReducedMotion();
@@ -143,6 +153,8 @@ export function TaskTicket({
         onPressIn={() => scale.set(motion.ticketPressScale)}
         onPressOut={() => scale.set(1)}
         onPress={onPress}
+        accessibilityActions={accessibilityActions}
+        onAccessibilityAction={onAccessibilityAction}
         style={{ minHeight: touch.minTarget }}>
         {content}
       </Pressable>

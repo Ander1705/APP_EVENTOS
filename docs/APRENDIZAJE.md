@@ -88,6 +88,12 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 
 **Estado global (Zustand)**: un "almacén" de datos que comparten varias partes de la app. La pantalla Hoy lee de ahí las tareas del día; cuando guardas o completas una tarea, el almacén se actualiza y todo lo que lo usa se vuelve a dibujar solo.
 
+**Deslizar para completar (gesto con dos fases)**: mientras el dedo está abajo, la ficha sigue al dedo 1:1, sin resorte ni retraso. Al soltar, la física termina el movimiento: un resorte que arranca con la misma velocidad que traía el dedo. Se completa si se desliza más del 40 % del ancho o con un movimiento rápido; si no, vuelve a su sitio.
+
+**Snackbar**: el mensaje corto que aparece abajo después de una acción ("Tarea hecha") con un botón para deshacerla. Desaparece solo a los 5 segundos.
+
+**Animación de diseño (layout animation)**: cuando una ficha sale de la lista, las demás suben suavemente a ocupar su lugar en vez de saltar.
+
 **AppState**: el aviso de React Native de que la app pasó a primer plano o a segundo plano. Hoy lo usa para recargar las tareas al volver a la app (por ejemplo, si cambió el día mientras estaba cerrada).
 
 **Prueba automática (Jest)**: un programa pequeño que llama a nuestras funciones con datos conocidos y comprueba que el resultado es el esperado (`npm test`). En las pruebas de la base de datos se usa `sql.js`, que es SQLite real compilado para correr en el computador.
@@ -117,6 +123,9 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 | 2026-11-30 | Vibración solo en lo importante: acción principal, completar, cancelar y soltar la hoja | Vibrar en cada toque se vuelve ruido | Vibrar en todos los toques |
 | 2026-11-30 | Base de datos con expo-sqlite directo, SQL escrito a mano y migraciones con `PRAGMA user_version` | Es la API oficial y estable del SDK 58; son pocas tablas; el SQL sirve después para el backend en Go con PostgreSQL | Drizzle ORM (su guía para Expo usa versiones preliminares y más configuración) |
 | 2026-11-30 | Tema elegible por el usuario (Sistema, Claro u Oscuro) y guardado en la tabla `settings` | El usuario quiere los dos modos y cambiarlos a voluntad, no solo seguir al celular | Solo seguir el modo del sistema |
+| 2026-11-30 | Deslizar a la derecha completa y a la izquierda cancela, con "Deshacer" por 5 segundos | Es el gesto más rápido para lo que más se hace; el Deshacer evita miedo a equivocarse en vez de pedir confirmación | Pedir confirmación antes de completar o cancelar |
+| 2026-11-30 | Snackbar con colores invertidos y encima del botón + | Debe resaltar sin tapar la acción principal | Snackbar del mismo color que el fondo |
+| 2026-11-30 | Acciones de TalkBack "Marcar como hecha" y "Cancelar tarea" en cada ficha | Un lector de pantalla no puede deslizar; sin esto la función no sería accesible | Solo el gesto |
 | 2026-11-30 | Selector de fecha y hora de `@expo/ui` (`@expo/ui/community/datetime-picker`) | Ya estaba instalado, usa los diálogos Material 3 de Android (Jetpack Compose) y no obliga a recompilar | `@react-native-community/datetimepicker` (dependencia nueva) |
 | 2026-11-30 | El detalle de la tarea se guarda solo, sin botón "Guardar" | Así nunca se pierde un cambio y hay un paso menos | Modo edición con Guardar y Cancelar |
 | 2026-11-30 | Categorías propias con 8 colores (4 nuevos con contraste verificado) | El usuario crea las suyas; cada color tiene versión clara y oscura de al menos 4.6:1 | Colores libres (sin control de contraste) |

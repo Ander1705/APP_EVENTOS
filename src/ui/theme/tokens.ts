@@ -18,6 +18,7 @@ export const colors = {
     accentText: '#FF6B60',
     accentPressed: '#B81C13',
     onAccent: '#FFFFFF',
+    swipeComplete: '#18744F',
     danger: '#FF6B60',
     dangerFill: 'rgba(255,59,47,0.10)',
     dangerBorder: 'rgba(255,59,47,0.35)',
@@ -44,6 +45,7 @@ export const colors = {
     accentText: '#C41E14',
     accentPressed: '#AE180F',
     onAccent: '#FFFFFF',
+    swipeComplete: '#18744F',
     danger: '#C4221A',
     dangerFill: 'rgba(212,30,20,0.08)',
     dangerBorder: 'rgba(212,30,20,0.30)',
@@ -129,13 +131,23 @@ export const motion = {
     ledStart: 0,
     ledStep: 60,
     ledFinish: 300,
+    snackbar: 5000,
   },
   spring: {
     press: { damping: 18, stiffness: 420, mass: 0.6 },
     sheet: { damping: 26, stiffness: 260, mass: 1 },
+    swipeBack: { damping: 22, stiffness: 420, mass: 0.7 },
   },
   pressScale: 0.97,
   ticketPressScale: 0.98,
+  swipe: {
+    distanceRatio: 0.4,
+    flickVelocity: 800,
+    minFlickDistance: 20,
+    counterVelocity: 300,
+    activeOffsetX: 12,
+    failOffsetY: 10,
+  },
 } as const;
 export const touch = { minTarget: 48 } as const;
 export const shadow = { fab: '0px 8px 24px rgba(0,0,0,0.45)' } as const;

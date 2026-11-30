@@ -33,6 +33,9 @@ type TasksState = {
   tomorrowFirst: Task | null;
   categories: Category[];
   loaded: boolean;
+  undo: { taskId: string; message: string; key: number } | null;
+  showUndo: (taskId: string, message: string) => void;
+  clearUndo: () => void;
   refresh: (db: Db, now?: number) => Promise<void>;
   addTask: (db: Db, input: NewTaskInput) => Promise<void>;
   complete: (db: Db, id: string) => Promise<void>;
@@ -77,6 +80,9 @@ export const useTasksStore = create<TasksState>((set, get) => {
     tomorrowFirst: null,
     categories: [],
     loaded: false,
+    undo: null,
+    showUndo: (taskId, message) => set({ undo: { taskId, message, key: Date.now() } }),
+    clearUndo: () => set({ undo: null }),
     refresh,
     addTask: async (db, input) => {
       await createTask(db, input);

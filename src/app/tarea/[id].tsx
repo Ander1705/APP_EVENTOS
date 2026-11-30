@@ -163,7 +163,10 @@ export default function TaskDetailScreen() {
                 label: 'Cancelar tarea',
                 destructive: true,
                 onPress: () => {
-                  void store.cancel(db, task.id).then(() => router.back());
+                  void store.cancel(db, task.id).then(() => {
+                    store.showUndo(task.id, 'Tarea cancelada');
+                    router.back();
+                  });
                 },
               },
             ]
@@ -188,7 +191,12 @@ export default function TaskDetailScreen() {
       <Button
         label="Hecho"
         icon="check"
-        onPress={() => void store.complete(db, task.id).then(() => router.back())}
+        onPress={() =>
+          void store.complete(db, task.id).then(() => {
+            store.showUndo(task.id, 'Tarea hecha');
+            router.back();
+          })
+        }
         style={styles.flex}
       />
       <Button

@@ -2,6 +2,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
+import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 import {
   addDays,
   assignTurns,
@@ -36,9 +37,11 @@ import { IconButton } from '../ui/components/IconButton';
 import { LedDisplay } from '../ui/components/LedDisplay';
 import { Screen } from '../ui/components/Screen';
 import { TaskTicket } from '../ui/components/TaskTicket';
+import { SwipeableRow } from '../ui/components/SwipeableRow';
+import { Snackbar } from '../ui/components/Snackbar';
 import { TextField } from '../ui/components/TextField';
 import { useTheme } from '../ui/theme/ThemeProvider';
-import { space } from '../ui/theme/tokens';
+import { motion, space } from '../ui/theme/tokens';
 
 type Sheet = 'new' | 'postpone' | 'settings' | null;
 
@@ -58,6 +61,10 @@ export default function HomeScreen() {
     complete,
     cancel,
     reschedule,
+    showUndo,
+    undo,
+    clearUndo,
+    restore,
   } = useTasksStore();
   const { themeMode, setThemeMode } = useSettingsStore();
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -140,6 +147,17 @@ export default function HomeScreen() {
       modalOpen={sheet !== null || picker !== null}
       overlay={
         <>
+          {undo ? (
+            <Snackbar
+              message={undo.message}
+              actionLabel="Deshacer"
+              onAction={() => {
+                void restore(db, undo.taskId).then(clearUndo);
+              }}
+              onHide={clearUndo}
+              visibleKey={undo.key}
+            />
+          ) : null}
           <Fab accessibilityLabel="Nueva tarea" onPress={openNew} />
           <BottomSheet
             visible={sheet !== null}
@@ -327,7 +345,13 @@ export default function HomeScreen() {
             meta={`${nextCategory ? `${nextCategory} · ` : ''}${next.time ? relativeLabel(timeToMinutes(next.time), nowMinutes) : 'Todo el día'}`}
             actions={
               <>
-                <Button label="Hecho" icon="check" onPress={() => void complete(db, next.id)} />
+                <Button
+                  label="Hecho"
+                  icon="check"
+                  onPress={() =>
+                    void complete(db, next.id).then(() => showUndo(next.id, 'Tarea hecha'))
+                  }
+                />
                 <Button
                   variant="secondary"
                   label="Posponer"
@@ -376,19 +400,45 @@ export default function HomeScreen() {
               const category = categoryFor(task);
               return (
                 <View key={task.id} style={styles.taskGroup}>
-                  <TaskTicket
-                    state="vencida"
-                    title={task.title}
-                    meta={`Reprograma o cancela${progress.has(task.id) ? ` · ${progress.get(task.id)!.done} de ${progress.get(task.id)!.total} ${progress.get(task.id)!.total === 1 ? 'paso' : 'pasos'}` : ''}`}
-                    time={today ? overdueLabel(task.date, today) : task.date}
-                    categoryName={category?.name}
-                    categoryKey={category?.colorKey}
-                    priority={task.priority !== 'media' ? task.priority : undefined}
-                    alarm={task.alarmMode}
-                    onPress={() =>
-                      router.push({ pathname: '/tarea/[id]', params: { id: task.id } })
-                    }
-                  />
+                  <Animated.View
+                    layout={LinearTransition.duration(motion.duration.base)}
+                    exiting={FadeOut.duration(motion.duration.fast)}>
+                    <SwipeableRow
+                      onComplete={async () => {
+                        await complete(db, task.id);
+                        showUndo(task.id, 'Tarea hecha');
+                      }}
+                      onCancel={async () => {
+                        await cancel(db, task.id);
+                        showUndo(task.id, 'Tarea cancelada');
+                      }}>
+                      <TaskTicket
+                        state="vencida"
+                        title={task.title}
+                        meta={`Reprograma o cancela${progress.has(task.id) ? ` · ${progress.get(task.id)!.done} de ${progress.get(task.id)!.total} ${progress.get(task.id)!.total === 1 ? 'paso' : 'pasos'}` : ''}`}
+                        time={today ? overdueLabel(task.date, today) : task.date}
+                        categoryName={category?.name}
+                        categoryKey={category?.colorKey}
+                        priority={task.priority !== 'media' ? task.priority : undefined}
+                        alarm={task.alarmMode}
+                        onPress={() =>
+                          router.push({ pathname: '/tarea/[id]', params: { id: task.id } })
+                        }
+                        accessibilityActions={[
+                          { name: 'complete', label: 'Marcar como hecha' },
+                          { name: 'cancel', label: 'Cancelar tarea' },
+                        ]}
+                        onAccessibilityAction={(event) => {
+                          if (event.nativeEvent.actionName === 'complete')
+                            void complete(db, task.id).then(() => showUndo(task.id, 'Tarea hecha'));
+                          if (event.nativeEvent.actionName === 'cancel')
+                            void cancel(db, task.id).then(() =>
+                              showUndo(task.id, 'Tarea cancelada'),
+                            );
+                        }}
+                      />
+                    </SwipeableRow>
+                  </Animated.View>
                   <View style={styles.chipRow}>
                     <Chip
                       label="Hoy"
@@ -426,26 +476,53 @@ export default function HomeScreen() {
                 const category = categoryFor(task);
                 const parts = task.time ? formatTimeParts(task.time) : null;
                 return (
-                  <TaskTicket
+                  <Animated.View
                     key={task.id}
-                    turn={turns.get(task.id)}
-                    state={getTaskMoment(task, today!, next?.id ?? null)}
-                    title={task.title}
-                    meta={`${
-                      task.time
-                        ? relativeLabel(timeToMinutes(task.time), nowMinutes)
-                        : 'Todo el día'
-                    }${progress.has(task.id) ? ` · ${progress.get(task.id)!.done} de ${progress.get(task.id)!.total} ${progress.get(task.id)!.total === 1 ? 'paso' : 'pasos'}` : ''}`}
-                    time={parts?.time}
-                    timeSuffix={parts?.period}
-                    categoryName={category?.name}
-                    categoryKey={category?.colorKey}
-                    priority={task.priority !== 'media' ? task.priority : undefined}
-                    alarm={task.alarmMode}
-                    onPress={() =>
-                      router.push({ pathname: '/tarea/[id]', params: { id: task.id } })
-                    }
-                  />
+                    layout={LinearTransition.duration(motion.duration.base)}
+                    exiting={FadeOut.duration(motion.duration.fast)}>
+                    <SwipeableRow
+                      onComplete={async () => {
+                        await complete(db, task.id);
+                        showUndo(task.id, 'Tarea hecha');
+                      }}
+                      onCancel={async () => {
+                        await cancel(db, task.id);
+                        showUndo(task.id, 'Tarea cancelada');
+                      }}>
+                      <TaskTicket
+                        key={task.id}
+                        turn={turns.get(task.id)}
+                        state={getTaskMoment(task, today!, next?.id ?? null)}
+                        title={task.title}
+                        meta={`${
+                          task.time
+                            ? relativeLabel(timeToMinutes(task.time), nowMinutes)
+                            : 'Todo el día'
+                        }${progress.has(task.id) ? ` · ${progress.get(task.id)!.done} de ${progress.get(task.id)!.total} ${progress.get(task.id)!.total === 1 ? 'paso' : 'pasos'}` : ''}`}
+                        time={parts?.time}
+                        timeSuffix={parts?.period}
+                        categoryName={category?.name}
+                        categoryKey={category?.colorKey}
+                        priority={task.priority !== 'media' ? task.priority : undefined}
+                        alarm={task.alarmMode}
+                        onPress={() =>
+                          router.push({ pathname: '/tarea/[id]', params: { id: task.id } })
+                        }
+                        accessibilityActions={[
+                          { name: 'complete', label: 'Marcar como hecha' },
+                          { name: 'cancel', label: 'Cancelar tarea' },
+                        ]}
+                        onAccessibilityAction={(event) => {
+                          if (event.nativeEvent.actionName === 'complete')
+                            void complete(db, task.id).then(() => showUndo(task.id, 'Tarea hecha'));
+                          if (event.nativeEvent.actionName === 'cancel')
+                            void cancel(db, task.id).then(() =>
+                              showUndo(task.id, 'Tarea cancelada'),
+                            );
+                        }}
+                      />
+                    </SwipeableRow>
+                  </Animated.View>
                 );
               })}
           </View>
