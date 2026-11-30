@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, type GestureResponderEvent } from 'react-native';
+import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { dimensions, radius, space, touch } from '../theme/tokens';
 import { FaroText } from './FaroText';
@@ -8,11 +8,13 @@ export function Chip({
   selected = false,
   onPress,
   accessibilityLabel,
+  dotColor,
 }: {
   label: string;
   selected?: boolean;
   onPress: (event: GestureResponderEvent) => void;
   accessibilityLabel?: string;
+  dotColor?: string;
 }) {
   const { colors } = useTheme();
   return (
@@ -29,6 +31,7 @@ export function Chip({
           backgroundColor: selected ? colors.textPrimary : 'transparent',
         },
       ]}>
+      {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
       <FaroText variant="callout" style={{ color: selected ? colors.bg : colors.textPrimary }}>
         {label}
       </FaroText>
@@ -41,8 +44,11 @@ const styles = StyleSheet.create({
     minHeight: touch.minTarget - space.xs,
     justifyContent: 'center',
     alignItems: 'center',
+    flexDirection: 'row',
+    gap: space.xs,
     paddingHorizontal: space.md,
     borderWidth: dimensions.border,
     borderRadius: radius.pill,
   },
+  dot: { width: 8, height: 8, borderRadius: radius.pill },
 });

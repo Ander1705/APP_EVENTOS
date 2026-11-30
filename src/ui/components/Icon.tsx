@@ -10,7 +10,9 @@ export type IconName =
   | 'schedule'
   | 'settings'
   | 'expand_more'
-  | 'expand_less';
+  | 'expand_less'
+  | 'arrow_back'
+  | 'more_vert';
 export function Icon({
   name,
   size = dimensions.iconDefault,

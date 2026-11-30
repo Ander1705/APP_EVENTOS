@@ -9,6 +9,7 @@ import type {
 } from '../domain/types';
 import { validateTaskFields } from '../domain/validation';
 import type { Db } from './database';
+import { addSubtask, listSubtasks } from './subtasks';
 
 type TaskRow = {
   id: string;
@@ -101,6 +102,37 @@ export async function createTask(
 export async function getTask(db: Db, id: string): Promise<Task | null> {
   const row = await db.getFirstAsync<TaskRow>(`${selectTask} WHERE id = ?`, [id]);
   return row ? mapTask(row) : null;
+}
+
+export async function duplicateTask(
+  db: Db,
+  id: string,
+  now = Date.now(),
+  newId = randomUUID,
+): Promise<Task> {
+  let duplicate!: Task;
+  await db.withTransactionAsync(async () => {
+    const source = await getTask(db, id);
+    if (!source) throw new Error('No encontré esa tarea.');
+    duplicate = await createTask(
+      db,
+      {
+        title: source.title,
+        description: source.description,
+        date: source.date,
+        time: source.time,
+        categoryId: source.categoryId,
+        priority: source.priority,
+        estimatedMinutes: source.estimatedMinutes,
+        alarmMode: source.alarmMode,
+      },
+      now,
+      newId,
+    );
+    for (const subtask of await listSubtasks(db, id))
+      await addSubtask(db, duplicate.id, subtask.title, newId);
+  });
+  return duplicate;
 }
 
 export async function updateTask(

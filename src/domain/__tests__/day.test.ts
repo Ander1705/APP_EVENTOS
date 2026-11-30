@@ -17,6 +17,11 @@ import {
   overdueLabel,
   postpone,
   toLocalParts,
+  formatShortDate,
+  formatDayMonth,
+  localDateToDate,
+  dateToLocalDate,
+  dateToLocalTime,
 } from '../day';
 import type { Task, TaskStatus } from '../types';
 
@@ -47,6 +52,29 @@ function task(
 }
 
 describe('lógica del día', () => {
+  it('formatea fechas cortas y convierte fechas locales', () => {
+    expect(formatShortDate('2026-12-04')).toBe('Vie 4 dic');
+    expect(formatShortDate('2026-12-06')).toBe('Dom 6 dic');
+    expect(formatShortDate('2026-11-30')).toBe('Lun 30 nov');
+    expect(formatShortDate('2026-12-02')).toBe('Mié 2 dic');
+    expect(formatDayMonth('2026-11-28')).toBe('28 nov');
+
+    const date = localDateToDate('2026-12-04', '15:30');
+    expect(date.getFullYear()).toBe(2026);
+    expect(date.getMonth()).toBe(11);
+    expect(date.getDate()).toBe(4);
+    expect(date.getHours()).toBe(15);
+    expect(date.getMinutes()).toBe(30);
+
+    const defaultTime = localDateToDate('2026-12-04', null);
+    expect(defaultTime.getHours()).toBe(9);
+    expect(defaultTime.getMinutes()).toBe(0);
+
+    const localDate = new Date(2026, 11, 4, 15, 30);
+    expect(dateToLocalDate(localDate)).toBe('2026-12-04');
+    expect(dateToLocalTime(localDate)).toBe('15:30');
+  });
+
   it('convierte instantes a fecha y minutos locales', () => {
     expect(toLocalParts(Date.UTC(2026, 11, 4, 20, 30), 'America/Bogota')).toEqual({
       date: '2026-12-04',

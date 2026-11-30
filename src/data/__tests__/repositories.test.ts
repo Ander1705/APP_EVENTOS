@@ -6,18 +6,76 @@ import {
   cancelTask,
   completeTask,
   createTask,
+  duplicateTask,
   listOverdue,
   listTasksForDate,
   restoreTask,
   rescheduleTask,
   updateTask,
 } from '../tasks';
-import { addSubtask, listSubtasks, removeSubtask, toggleSubtask } from '../subtasks';
+import {
+  addSubtask,
+  listSubtasks,
+  removeSubtask,
+  subtaskProgress,
+  toggleSubtask,
+} from '../subtasks';
 import { ValidationError } from '../../domain/validation';
 import { createSqlJsDb } from './sqljsDb';
 import { describe, expect, test } from '@jest/globals';
 
 describe('repositorios SQLite', () => {
+  test('duplica una tarea completada y sus subtareas sin estado completado', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    await createTask(
+      db,
+      {
+        title: 'Taller',
+        date: '2026-12-04',
+        time: '11:59',
+        categoryId: 'cat_estudio',
+        priority: 'alta',
+        estimatedMinutes: 60,
+      },
+      1,
+      () => 't1',
+    );
+    const s1 = await addSubtask(db, 't1', 'Leer', () => 's1');
+    await addSubtask(db, 't1', 'Subir', () => 's2');
+    await toggleSubtask(db, s1.id);
+    await completeTask(db, 't1', 2);
+
+    const ids = ['t2', 's3', 's4'];
+    const duplicate = await duplicateTask(db, 't1', 9000, () => ids.shift()!);
+    expect(duplicate).toMatchObject({
+      id: 't2',
+      title: 'Taller',
+      date: '2026-12-04',
+      time: '11:59',
+      categoryId: 'cat_estudio',
+      priority: 'alta',
+      estimatedMinutes: 60,
+      status: 'pendiente',
+      completedAt: null,
+      createdAt: 9000,
+    });
+    const subtasks = await listSubtasks(db, 't2');
+    expect(subtasks.map(({ title }) => title)).toEqual(['Leer', 'Subir']);
+    expect(subtasks.map(({ done }) => done)).toEqual([false, false]);
+    expect(subtasks.map(({ position }) => position)).toEqual([0, 1]);
+    await expect(duplicateTask(db, 'no-existe')).rejects.toThrow('No encontré esa tarea.');
+  });
+
+  test('crea una categoría con color cian', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    await createCategory(db, { name: 'Gimnasio', colorKey: 'cian' }, 1, () => 'c9');
+    expect(await listCategories(db)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: 'c9', colorKey: 'cian' })]),
+    );
+  });
+
   test('migración inicial y repetible', async () => {
     const db = await createSqlJsDb();
     await migrate(db);
@@ -181,5 +239,21 @@ describe('repositorios SQLite', () => {
     expect(await toggleSubtask(db, a.id)).toMatchObject({ done: false });
     await removeSubtask(db, b.id);
     expect((await listSubtasks(db, 't1')).map(({ title }) => title)).toEqual(['Uno', 'Tres']);
+  });
+
+  test('calcula el progreso de subtareas por tarea', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    await createTask(db, { title: 'Tarea uno', date: '2026-12-04' }, 1, () => 't1');
+    await createTask(db, { title: 'Tarea dos', date: '2026-12-04' }, 1, () => 't2');
+    const s1 = await addSubtask(db, 't1', 'Uno', () => 's1');
+    const s2 = await addSubtask(db, 't1', 'Dos', () => 's2');
+    await addSubtask(db, 't1', 'Tres', () => 's3');
+    await toggleSubtask(db, s1.id);
+    await toggleSubtask(db, s2.id);
+
+    const progress = await subtaskProgress(db, ['t1', 't2']);
+    expect(progress).toEqual(new Map([['t1', { done: 2, total: 3 }]]));
+    expect(await subtaskProgress(db, [])).toEqual(new Map());
   });
 });

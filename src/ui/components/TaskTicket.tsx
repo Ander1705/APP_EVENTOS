@@ -11,6 +11,7 @@ import { FaroText } from './FaroText';
 import { GlassPanel } from './GlassPanel';
 import { Icon } from './Icon';
 import { PriorityChip } from './PriorityChip';
+import type { CategoryColorKey } from '../../domain/types';
 
 type State = 'pendiente' | 'ahora' | 'hecha' | 'cancelada' | 'vencida';
 
@@ -28,7 +29,7 @@ export function TaskTicket({
   onPress,
 }: {
   turn?: number;
-  categoryKey?: 'trabajo' | 'estudio' | 'personal' | 'tramites';
+  categoryKey?: CategoryColorKey;
   categoryName?: string;
   title: string;
   meta: string;

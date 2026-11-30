@@ -25,6 +25,22 @@ export async function listSubtasks(db: Db, taskId: string): Promise<Subtask[]> {
   ).map(mapSubtask);
 }
 
+export async function subtaskProgress(
+  db: Db,
+  taskIds: string[],
+): Promise<Map<string, { done: number; total: number }>> {
+  if (taskIds.length === 0) return new Map();
+  const rows = await db.getAllAsync<{
+    task_id: string;
+    done: number;
+    total: number;
+  }>(
+    `SELECT task_id, SUM(done) AS done, COUNT(*) AS total FROM subtasks WHERE task_id IN (${taskIds.map(() => '?').join(', ')}) GROUP BY task_id`,
+    taskIds,
+  );
+  return new Map(rows.map(({ task_id, done, total }) => [task_id, { done, total }]));
+}
+
 export async function addSubtask(
   db: Db,
   taskId: string,

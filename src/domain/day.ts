@@ -37,6 +37,44 @@ export function suggestTimes(nowMinutes: number): LocalTime[] {
 
 export const TOMORROW_SUGGESTED_TIMES: LocalTime[] = ['08:00', '12:00', '18:00'];
 export const DEFAULT_TIMEZONE = 'America/Bogota';
+export const ESTIMATE_OPTIONS = [null, 30, 60, 120] as const;
+
+const shortDays = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const shortMonths = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+export function formatShortDate(date: LocalDate): string {
+  const [year, month, day] = date.split('-').map(Number);
+  const value = new Date(Date.UTC(year!, month! - 1, day!));
+  return `${shortDays[value.getUTCDay()]} ${day} ${shortMonths[month! - 1]}`;
+}
+export function formatDayMonth(date: LocalDate): string {
+  const [, month, day] = date.split('-').map(Number);
+  return `${day} ${shortMonths[month! - 1]}`;
+}
+export function localDateToDate(date: LocalDate, time: LocalTime | null): Date {
+  const [year, month, day] = date.split('-').map(Number);
+  const [hour, minute] = (time ?? '09:00').split(':').map(Number);
+  return new Date(year!, month! - 1, day!, hour!, minute!);
+}
+// shortcut: usa la zona del dispositivo, igual a la de la tarea en Colombia; revisar en la Fase 3 si se cambia de zona
+export function dateToLocalDate(date: Date): LocalDate {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+export function dateToLocalTime(date: Date): LocalTime {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
 
 export function formatTimeParts(t: LocalTime): { time: string; period: string } {
   const [hourText, minute] = t.split(':');

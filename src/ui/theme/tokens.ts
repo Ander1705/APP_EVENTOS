@@ -71,8 +71,26 @@ export const priority = {
   light: { alta: '#C41E14', media: '#8F5A00', baja: '#4F5E78' },
 } as const;
 export const category = {
-  dark: { trabajo: '#6EA8FF', estudio: '#FFC857', personal: '#FF7EB6', tramites: '#4FD1A1' },
-  light: { trabajo: '#245BC4', estudio: '#8F6400', personal: '#B02C6B', tramites: '#18744F' },
+  dark: {
+    trabajo: '#6EA8FF',
+    estudio: '#FFC857',
+    personal: '#FF7EB6',
+    tramites: '#4FD1A1',
+    cian: '#4DD8E6',
+    lima: '#B8E35A',
+    naranja: '#FF9F5A',
+    gris: '#A0A4AE',
+  },
+  light: {
+    trabajo: '#245BC4',
+    estudio: '#8F6400',
+    personal: '#B02C6B',
+    tramites: '#18744F',
+    cian: '#0E7C8A',
+    lima: '#4D7A00',
+    naranja: '#B3540E',
+    gris: '#5C6270',
+  },
 } as const;
 export const space = { xxs: 4, xs: 8, sm: 12, md: 16, lg: 20, xl: 24, xxl: 32, xxxl: 40 } as const;
 export const radius = { sm: 8, md: 12, lg: 16, xl: 20, pill: 999 } as const;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentRef, type Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { dimensions, radius, space, type } from '../theme/tokens';
@@ -15,6 +15,11 @@ export function TextField({
   multiline,
   maxLength,
   autoFocus,
+  onBlur: onBlurProp,
+  onSubmitEditing,
+  submitBehavior,
+  returnKeyType,
+  inputRef,
 }: {
   label: string;
   value: string;
@@ -25,6 +30,11 @@ export function TextField({
   multiline?: boolean;
   maxLength?: number;
   autoFocus?: boolean;
+  onBlur?: () => void;
+  onSubmitEditing?: TextInputProps['onSubmitEditing'];
+  submitBehavior?: TextInputProps['submitBehavior'];
+  returnKeyType?: TextInputProps['returnKeyType'];
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
 }) {
   const { colors, scheme } = useTheme();
   const [focused, setFocused] = useState(false);
@@ -46,6 +56,7 @@ export function TextField({
         {label}
       </FaroText>
       <TextInput
+        ref={inputRef}
         accessibilityLabel={label}
         accessibilityHint={error ?? helper}
         value={value}
@@ -58,8 +69,14 @@ export function TextField({
         multiline={multiline}
         maxLength={maxLength}
         autoFocus={autoFocus}
+        onSubmitEditing={onSubmitEditing}
+        submitBehavior={submitBehavior}
+        returnKeyType={returnKeyType}
         onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onBlur={() => {
+          setFocused(false);
+          onBlurProp?.();
+        }}
         style={inputStyle}
       />
       {error ? (

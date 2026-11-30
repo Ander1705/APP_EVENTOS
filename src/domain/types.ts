@@ -2,7 +2,18 @@ export type Priority = 'alta' | 'media' | 'baja';
 export type TaskStatus = 'pendiente' | 'hecha' | 'cancelada';
 export type LocalDate = string;
 export type LocalTime = string;
-export type CategoryColorKey = 'trabajo' | 'estudio' | 'personal' | 'tramites';
+export type CategoryColorKey =
+  'trabajo' | 'estudio' | 'personal' | 'tramites' | 'cian' | 'lima' | 'naranja' | 'gris';
+export const CATEGORY_COLOR_KEYS: CategoryColorKey[] = [
+  'trabajo',
+  'estudio',
+  'personal',
+  'tramites',
+  'cian',
+  'lima',
+  'naranja',
+  'gris',
+];
 
 export interface Category {
   id: string;

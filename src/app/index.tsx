@@ -1,4 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import {
@@ -7,6 +8,10 @@ import {
   dayLoad,
   formatDayTitle,
   formatTime12,
+  formatShortDate,
+  dateToLocalDate,
+  dateToLocalTime,
+  localDateToDate,
   formatTimeParts,
   getNextTask,
   getTaskMoment,
@@ -22,6 +27,7 @@ import { ValidationError } from '../domain/validation';
 import { useTasksStore } from '../features/tasks/store';
 import { useSettingsStore } from '../features/settings/store';
 import { BottomSheet } from '../ui/components/BottomSheet';
+import { DateTimeDialog } from '../ui/components/DateTimeDialog';
 import { Button } from '../ui/components/Button';
 import { Chip } from '../ui/components/Chip';
 import { Fab } from '../ui/components/Fab';
@@ -44,6 +50,7 @@ export default function HomeScreen() {
     nowMinutes,
     todayTasks,
     overdue,
+    progress,
     tomorrowFirst,
     categories,
     refresh,
@@ -59,6 +66,9 @@ export default function HomeScreen() {
   const [selectedTime, setSelectedTime] = useState<LocalTime | null>(null);
   const [formError, setFormError] = useState<string>();
   const [showFinished, setShowFinished] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [picker, setPicker] = useState<'new-date' | 'new-time' | 'overdue-date' | null>(null);
+  const [overdueId, setOverdueId] = useState<string | null>(null);
 
   const refreshToday = useCallback(() => {
     void refresh(db);
@@ -79,6 +89,7 @@ export default function HomeScreen() {
     setTitle('');
     setSelectedDay('today');
     setSelectedTime(null);
+    setSelectedDate(null);
     setFormError(undefined);
     setSheet('new');
   };
@@ -93,7 +104,8 @@ export default function HomeScreen() {
 
   const save = async () => {
     try {
-      const date = today ? (selectedDay === 'today' ? today : addDays(today, 1)) : null;
+      const date =
+        selectedDate ?? (today ? (selectedDay === 'today' ? today : addDays(today, 1)) : null);
       if (!date) return;
       await addTask(db, { title, date, time: selectedTime });
       setSheet(null);
@@ -109,7 +121,13 @@ export default function HomeScreen() {
     await reschedule(db, next.id, result.date, result.time);
     setSheet(null);
   };
-  const timeOptions = selectedDay === 'today' ? suggestTimes(nowMinutes) : TOMORROW_SUGGESTED_TIMES;
+  const timeOptions =
+    (selectedDate !== null &&
+      selectedDate !== today &&
+      selectedDate !== (today ? addDays(today, 1) : null)) ||
+    selectedDay === 'tomorrow'
+      ? TOMORROW_SUGGESTED_TIMES
+      : suggestTimes(nowMinutes);
   const themeOptions = [
     ['system', 'Sistema'],
     ['light', 'Claro'],
@@ -119,7 +137,7 @@ export default function HomeScreen() {
   return (
     <Screen
       scroll
-      modalOpen={sheet !== null}
+      modalOpen={sheet !== null || picker !== null}
       overlay={
         <>
           <Fab accessibilityLabel="Nueva tarea" onPress={openNew} />
@@ -147,11 +165,22 @@ export default function HomeScreen() {
                       label={day === 'today' ? 'Hoy' : 'Mañana'}
                       selected={selectedDay === day}
                       onPress={() => {
+                        setSelectedDate(null);
                         setSelectedDay(day);
                         setSelectedTime(null);
                       }}
                     />
                   ))}
+                  {selectedDate &&
+                  selectedDate !== today &&
+                  selectedDate !== (today ? addDays(today, 1) : null) ? (
+                    <Chip
+                      label={formatShortDate(selectedDate)}
+                      selected
+                      onPress={() => setPicker('new-date')}
+                    />
+                  ) : null}
+                  <Chip label="Elegir fecha" onPress={() => setPicker('new-date')} />
                 </View>
                 <View style={styles.chipRow}>
                   <Chip
@@ -167,6 +196,14 @@ export default function HomeScreen() {
                       onPress={() => setSelectedTime(time)}
                     />
                   ))}
+                  {selectedTime && !timeOptions.includes(selectedTime) ? (
+                    <Chip
+                      label={formatTime12(selectedTime)}
+                      selected
+                      onPress={() => setPicker('new-time')}
+                    />
+                  ) : null}
+                  <Chip label="Otra hora" onPress={() => setPicker('new-time')} />
                 </View>
                 <View style={styles.sheetActions}>
                   <Button variant="ghost" label="Cancelar" onPress={() => setSheet(null)} />
@@ -213,6 +250,46 @@ export default function HomeScreen() {
               </>
             ) : null}
           </BottomSheet>
+          {picker === 'new-date' && today ? (
+            <DateTimeDialog
+              mode="date"
+              value={localDateToDate(selectedDate ?? today, null)}
+              minimumDate={localDateToDate(today, '00:00')}
+              onPick={(date) => {
+                const picked = dateToLocalDate(date);
+                setSelectedDate(picked);
+                setSelectedDay(picked === addDays(today, 1) ? 'tomorrow' : 'today');
+                setSelectedTime(null);
+              }}
+              onClose={() => setPicker(null)}
+            />
+          ) : null}
+          {picker === 'new-time' && today ? (
+            <DateTimeDialog
+              mode="time"
+              value={localDateToDate(
+                selectedDate ?? (selectedDay === 'today' ? today : addDays(today, 1)),
+                selectedTime,
+              )}
+              onPick={(date) => setSelectedTime(dateToLocalTime(date))}
+              onClose={() => setPicker(null)}
+            />
+          ) : null}
+          {picker === 'overdue-date' && today && overdueId ? (
+            <DateTimeDialog
+              mode="date"
+              value={localDateToDate(today, null)}
+              minimumDate={localDateToDate(today, '00:00')}
+              onPick={(date) => {
+                const task = overdue.find((item) => item.id === overdueId);
+                if (task) void reschedule(db, task.id, dateToLocalDate(date), task.time);
+              }}
+              onClose={() => {
+                setPicker(null);
+                setOverdueId(null);
+              }}
+            />
+          ) : null}
         </>
       }>
       <View style={styles.content}>
@@ -302,12 +379,15 @@ export default function HomeScreen() {
                   <TaskTicket
                     state="vencida"
                     title={task.title}
-                    meta="Reprograma o cancela"
+                    meta={`Reprograma o cancela${progress.has(task.id) ? ` · ${progress.get(task.id)!.done} de ${progress.get(task.id)!.total} ${progress.get(task.id)!.total === 1 ? 'paso' : 'pasos'}` : ''}`}
                     time={today ? overdueLabel(task.date, today) : task.date}
                     categoryName={category?.name}
                     categoryKey={category?.colorKey}
                     priority={task.priority !== 'media' ? task.priority : undefined}
                     alarm={task.alarmMode}
+                    onPress={() =>
+                      router.push({ pathname: '/tarea/[id]', params: { id: task.id } })
+                    }
                   />
                   <View style={styles.chipRow}>
                     <Chip
@@ -319,6 +399,13 @@ export default function HomeScreen() {
                       onPress={() =>
                         today && void reschedule(db, task.id, addDays(today, 1), task.time)
                       }
+                    />
+                    <Chip
+                      label="Elegir"
+                      onPress={() => {
+                        setOverdueId(task.id);
+                        setPicker('overdue-date');
+                      }}
                     />
                     <Chip label="Cancelar" onPress={() => void cancel(db, task.id)} />
                   </View>
@@ -344,17 +431,20 @@ export default function HomeScreen() {
                     turn={turns.get(task.id)}
                     state={getTaskMoment(task, today!, next?.id ?? null)}
                     title={task.title}
-                    meta={
+                    meta={`${
                       task.time
                         ? relativeLabel(timeToMinutes(task.time), nowMinutes)
                         : 'Todo el día'
-                    }
+                    }${progress.has(task.id) ? ` · ${progress.get(task.id)!.done} de ${progress.get(task.id)!.total} ${progress.get(task.id)!.total === 1 ? 'paso' : 'pasos'}` : ''}`}
                     time={parts?.time}
                     timeSuffix={parts?.period}
                     categoryName={category?.name}
                     categoryKey={category?.colorKey}
                     priority={task.priority !== 'media' ? task.priority : undefined}
                     alarm={task.alarmMode}
+                    onPress={() =>
+                      router.push({ pathname: '/tarea/[id]', params: { id: task.id } })
+                    }
                   />
                 );
               })}
@@ -384,6 +474,9 @@ export default function HomeScreen() {
                       categoryKey={category?.colorKey}
                       priority={task.priority !== 'media' ? task.priority : undefined}
                       alarm={task.alarmMode}
+                      onPress={() =>
+                        router.push({ pathname: '/tarea/[id]', params: { id: task.id } })
+                      }
                     />
                   );
                 })

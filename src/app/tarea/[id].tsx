@@ -1,0 +1,553 @@
+import { useSQLiteContext } from 'expo-sqlite';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  addDays,
+  assignTurns,
+  dateToLocalDate,
+  dateToLocalTime,
+  DEFAULT_TIMEZONE,
+  ESTIMATE_OPTIONS,
+  formatDayMonth,
+  formatDayTitle,
+  formatDuration,
+  formatShortDate,
+  formatTime12,
+  localDateToDate,
+  postpone,
+  toLocalParts,
+} from '../../domain/day';
+import type { CategoryColorKey, Subtask, Task } from '../../domain/types';
+import { ValidationError } from '../../domain/validation';
+import { useTasksStore } from '../../features/tasks/store';
+import { addSubtask, listSubtasks, removeSubtask, toggleSubtask } from '../../data/subtasks';
+import { getTask } from '../../data/tasks';
+import { BottomSheet } from '../../ui/components/BottomSheet';
+import { Button } from '../../ui/components/Button';
+import { Checkbox } from '../../ui/components/Checkbox';
+import { Chip } from '../../ui/components/Chip';
+import { ColorSwatch } from '../../ui/components/ColorSwatch';
+import { DateTimeDialog } from '../../ui/components/DateTimeDialog';
+import { FaroText } from '../../ui/components/FaroText';
+import { GlassPanel } from '../../ui/components/GlassPanel';
+import { IconButton } from '../../ui/components/IconButton';
+import { OverflowMenu } from '../../ui/components/OverflowMenu';
+import { Screen } from '../../ui/components/Screen';
+import { TextField } from '../../ui/components/TextField';
+import { useTheme } from '../../ui/theme/ThemeProvider';
+import {
+  category as categoryTokens,
+  dimensions,
+  space,
+  touch,
+  type as textStyles,
+} from '../../ui/theme/tokens';
+
+type Dialog = 'date' | 'time' | null;
+type Sheet = 'category' | 'postpone' | null;
+const colorNames: Record<CategoryColorKey, string> = {
+  trabajo: 'Azul',
+  estudio: 'Amarillo',
+  personal: 'Rosado',
+  tramites: 'Verde',
+  cian: 'Cian',
+  lima: 'Lima',
+  naranja: 'Naranja',
+  gris: 'Gris',
+};
+
+export default function TaskDetailScreen() {
+  const { id: rawId } = useLocalSearchParams<{ id: string }>();
+  const id = Array.isArray(rawId) ? rawId[0] : rawId;
+  const db = useSQLiteContext();
+  const insets = useSafeAreaInsets();
+  const { colors, scheme } = useTheme();
+  const store = useTasksStore();
+  const refreshStore = useTasksStore((state) => state.refresh);
+  const [task, setTask] = useState<Task | null>(null);
+  const [subtasks, setSubtasks] = useState<Subtask[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [title, setTitle] = useState('');
+  const [titleError, setTitleError] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [step, setStep] = useState('');
+  const stepInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const [note, setNote] = useState('');
+  const [categoryName, setCategoryName] = useState('');
+  const [categoryError, setCategoryError] = useState<string>();
+  const [colorKey, setColorKey] = useState<CategoryColorKey>('trabajo');
+  const [saving, setSaving] = useState(false);
+  const load = useCallback(async () => {
+    if (!id) return;
+    const next = await getTask(db, id);
+    setTask(next);
+    if (next) {
+      setTitle(next.title);
+      setNote(next.description ?? '');
+      setSubtasks(await listSubtasks(db, next.id));
+    }
+    await refreshStore(db);
+    setLoaded(true);
+  }, [db, id, refreshStore]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+  const savePatch = async (patch: Parameters<typeof store.update>[2]) => {
+    if (!task) return;
+    const next = await store.update(db, task.id, patch);
+    setTask(next);
+  };
+  const saveTitle = async () => {
+    const value = title.trim();
+    if (!value) {
+      setTitleError(true);
+      setTitle(task?.title ?? '');
+      return;
+    }
+    setTitleError(false);
+    if (task && value !== task.title) await savePatch({ title: value });
+  };
+  const addStep = async () => {
+    if (!task || !step.trim()) return;
+    await addSubtask(db, task.id, step);
+    setStep('');
+    setSubtasks(await listSubtasks(db, task.id));
+    await refreshStore(db);
+    stepInputRef.current?.focus();
+  };
+  const pickDate = (value: Date) => {
+    if (task) void savePatch({ date: dateToLocalDate(value) });
+  };
+  const pickTime = (value: Date) => {
+    if (task) void savePatch({ time: dateToLocalTime(value) });
+  };
+  const today = store.today;
+  const turns = assignTurns(store.todayTasks);
+  const todayDate = today ?? task?.date ?? '1970-01-01';
+  const tomorrow = addDays(todayDate, 1);
+  const isDone = task?.status !== 'pendiente';
+  const categories = store.categories;
+  const makeCategory = async () => {
+    try {
+      const created = await store.addCategory(db, { name: categoryName, colorKey });
+      if (task) await savePatch({ categoryId: created.id });
+      setSheet(null);
+      setCategoryName('');
+      setCategoryError(undefined);
+    } catch (error) {
+      if (error instanceof ValidationError) setCategoryError(error.message);
+    }
+  };
+  const openDate = () => setDialog('date');
+  const openTime = () => setDialog('time');
+  const menuItems = task
+    ? [
+        {
+          label: 'Duplicar',
+          onPress: () => {
+            void store
+              .duplicate(db, task.id)
+              .then((copy) => router.replace({ pathname: '/tarea/[id]', params: { id: copy.id } }));
+          },
+        },
+        ...(task.status === 'pendiente'
+          ? [
+              {
+                label: 'Cancelar tarea',
+                destructive: true,
+                onPress: () => {
+                  void store.cancel(db, task.id).then(() => router.back());
+                },
+              },
+            ]
+          : [
+              {
+                label: 'Restaurar',
+                onPress: () => {
+                  void store.restore(db, task.id).then(load);
+                },
+              },
+            ]),
+      ]
+    : [];
+  const modalOpen = menu || dialog !== null || sheet !== null;
+  const footer = task?.status === 'pendiente';
+  const footerActions = task ? (
+    <View
+      style={[
+        styles.footer,
+        { paddingBottom: insets.bottom + space.md, backgroundColor: colors.bg },
+      ]}>
+      <Button
+        label="Hecho"
+        icon="check"
+        onPress={() => void store.complete(db, task.id).then(() => router.back())}
+        style={styles.flex}
+      />
+      <Button
+        variant="secondary"
+        label="Posponer"
+        icon="schedule"
+        onPress={() => setSheet('postpone')}
+        style={styles.flex}
+      />
+    </View>
+  ) : null;
+  return (
+    <Screen
+      scroll
+      modalOpen={modalOpen}
+      overlay={
+        <>
+          {footer ? footerActions : null}
+          <OverflowMenu visible={menu} items={menuItems} onClose={() => setMenu(false)} />
+          <BottomSheet
+            visible={sheet !== null}
+            onClose={() => setSheet(null)}
+            title={sheet === 'category' ? 'Nueva categoría' : 'Posponer'}>
+            {sheet === 'category' ? (
+              <>
+                <TextField
+                  label="Nombre"
+                  value={categoryName}
+                  onChangeText={(value) => {
+                    setCategoryName(value);
+                    setCategoryError(undefined);
+                  }}
+                  autoFocus
+                  maxLength={40}
+                  error={categoryError}
+                />
+                <FaroText variant="callout" tone="secondary">
+                  Color
+                </FaroText>
+                <View style={styles.swatches}>
+                  {(Object.keys(colorNames) as CategoryColorKey[]).map((key) => (
+                    <ColorSwatch
+                      key={key}
+                      colorKey={key}
+                      selected={colorKey === key}
+                      onPress={() => setColorKey(key)}
+                    />
+                  ))}
+                </View>
+                <View style={styles.actions}>
+                  <Button variant="ghost" label="Cancelar" onPress={() => setSheet(null)} />
+                  <Button
+                    label="Crear categoría"
+                    disabled={!categoryName.trim() || saving}
+                    onPress={() => {
+                      setSaving(true);
+                      void makeCategory().finally(() => setSaving(false));
+                    }}
+                  />
+                </View>
+              </>
+            ) : (
+              <View style={styles.postpone}>
+                {(['10min', '1h', 'manana'] as const).map((kind, index) => (
+                  <Button
+                    key={kind}
+                    variant="secondary"
+                    label={['10 minutos', '1 hora', 'Mañana'][index]!}
+                    onPress={() => {
+                      if (!task || !today) return;
+                      const result = postpone(task, kind, today, store.nowMinutes);
+                      void store.reschedule(db, task.id, result.date, result.time).then(load);
+                      setSheet(null);
+                    }}
+                  />
+                ))}
+              </View>
+            )}
+          </BottomSheet>
+          {dialog && task ? (
+            <DateTimeDialog
+              mode={dialog}
+              value={localDateToDate(
+                dialog === 'date' ? task.date : todayDate,
+                dialog === 'time' ? task.time : null,
+              )}
+              minimumDate={dialog === 'date' ? localDateToDate(todayDate, '00:00') : undefined}
+              onPick={dialog === 'date' ? pickDate : pickTime}
+              onClose={() => setDialog(null)}
+            />
+          ) : null}
+        </>
+      }>
+      {!loaded ? null : !task ? (
+        <View style={styles.missing}>
+          <FaroText variant="title">No encontré esa tarea.</FaroText>
+          <Button variant="secondary" label="Volver" onPress={() => router.back()} />
+        </View>
+      ) : (
+        <View style={[styles.content, footer ? styles.hasFooter : null]}>
+          <View style={styles.topbar}>
+            <IconButton
+              icon="arrow_back"
+              accessibilityLabel="Volver"
+              onPress={() => router.back()}
+            />
+            <IconButton
+              icon="more_vert"
+              accessibilityLabel="Más acciones"
+              onPress={() => setMenu(true)}
+            />
+          </View>
+          <View style={styles.titleBlock}>
+            <TextInput
+              accessibilityLabel="Título"
+              value={title}
+              onChangeText={(value) => {
+                setTitle(value);
+                setTitleError(false);
+              }}
+              onBlur={() => void saveTitle()}
+              multiline
+              cursorColor={colors.accentText}
+              selectionColor={colors.accentText}
+              keyboardAppearance={scheme === 'dark' ? 'dark' : 'light'}
+              style={[
+                styles.title,
+                { color: colors.textPrimary, borderBottomColor: colors.glassBorder },
+              ]}
+            />
+            <FaroText variant="footnote" tone="tertiary">
+              {task.date === today
+                ? `Turno ${String(turns.get(task.id) ?? 1).padStart(2, '0')} de hoy`
+                : formatDayTitle(task.date)}{' '}
+              · creada el {formatDayMonth(toLocalParts(task.createdAt, DEFAULT_TIMEZONE).date)}
+            </FaroText>
+            {titleError ? (
+              <FaroText variant="footnote" tone="danger">
+                Escribe qué tienes que hacer.
+              </FaroText>
+            ) : null}
+          </View>
+          {isDone ? (
+            <GlassPanel style={styles.status}>
+              <FaroText variant="headline">
+                {task.status === 'hecha' ? 'Hecha' : 'Cancelada'}
+              </FaroText>
+              <Button
+                variant="secondary"
+                label="Restaurar"
+                onPress={() => void store.restore(db, task.id).then(load)}
+              />
+            </GlassPanel>
+          ) : null}
+          <View style={styles.section}>
+            <FaroText variant="callout" tone="secondary">
+              Cuándo
+            </FaroText>
+            <View style={styles.chips}>
+              <Chip
+                label="Hoy"
+                selected={task.date === today}
+                onPress={() => today && void savePatch({ date: today })}
+              />
+              <Chip
+                label="Mañana"
+                selected={task.date === tomorrow}
+                onPress={() => void savePatch({ date: tomorrow })}
+              />
+              {task.date !== today && task.date !== tomorrow ? (
+                <Chip label={formatShortDate(task.date)} selected onPress={openDate} />
+              ) : null}
+              <Chip label="Elegir fecha" onPress={openDate} />
+            </View>
+            <View style={styles.chips}>
+              <Chip
+                label="Sin hora"
+                selected={task.time === null}
+                onPress={() => void savePatch({ time: null })}
+              />
+              {task.time ? (
+                <Chip label={formatTime12(task.time)} selected onPress={openTime} />
+              ) : null}
+              <Chip label="Elegir hora" onPress={openTime} />
+            </View>
+          </View>
+          <View style={styles.section}>
+            <FaroText variant="callout" tone="secondary">
+              Categoría
+            </FaroText>
+            <View style={styles.chips}>
+              {categories.map((category) => (
+                <Chip
+                  key={category.id}
+                  label={category.name}
+                  dotColor={categoryTokens[scheme][category.colorKey]}
+                  selected={category.id === task.categoryId}
+                  onPress={() =>
+                    void savePatch({
+                      categoryId: category.id === task.categoryId ? null : category.id,
+                    })
+                  }
+                />
+              ))}
+              <Chip
+                label="+ Nueva"
+                onPress={() => {
+                  setCategoryName('');
+                  setCategoryError(undefined);
+                  setColorKey('trabajo');
+                  setSheet('category');
+                }}
+              />
+            </View>
+          </View>
+          <View style={styles.section}>
+            <FaroText variant="callout" tone="secondary">
+              Prioridad
+            </FaroText>
+            <View style={styles.chips}>
+              {(['alta', 'media', 'baja'] as const).map((priority) => (
+                <Chip
+                  key={priority}
+                  label={priority[0]!.toUpperCase() + priority.slice(1)}
+                  selected={priority === task.priority}
+                  onPress={() => void savePatch({ priority })}
+                />
+              ))}
+            </View>
+          </View>
+          <View style={styles.section}>
+            <FaroText variant="callout" tone="secondary">
+              Tiempo estimado
+            </FaroText>
+            <View style={styles.chips}>
+              {ESTIMATE_OPTIONS.map((minutes) => (
+                <Chip
+                  key={String(minutes)}
+                  label={minutes === null ? 'Sin estimar' : formatDuration(minutes)}
+                  selected={task.estimatedMinutes === minutes}
+                  onPress={() => void savePatch({ estimatedMinutes: minutes })}
+                />
+              ))}
+              {task.estimatedMinutes !== null &&
+              !(ESTIMATE_OPTIONS as readonly (number | null)[]).includes(task.estimatedMinutes) ? (
+                <Chip label={formatDuration(task.estimatedMinutes)} selected onPress={() => {}} />
+              ) : null}
+            </View>
+          </View>
+          <View style={styles.section}>
+            <FaroText variant="callout" tone="secondary">
+              {subtasks.length
+                ? `Pasos · ${subtasks.filter((item) => item.done).length} de ${subtasks.length}`
+                : 'Pasos'}
+            </FaroText>
+            {subtasks.map((item) => (
+              <View key={item.id} style={styles.stepRow}>
+                <Checkbox
+                  checked={item.done}
+                  label={item.title}
+                  onChange={() =>
+                    void toggleSubtask(db, item.id)
+                      .then(() => listSubtasks(db, task.id))
+                      .then(setSubtasks)
+                      .then(() => refreshStore(db))
+                  }
+                />
+                <FaroText
+                  variant="body"
+                  style={[
+                    styles.stepTitle,
+                    item.done
+                      ? { textDecorationLine: 'line-through', color: colors.textTertiary }
+                      : null,
+                  ]}>
+                  {item.title}
+                </FaroText>
+                <IconButton
+                  icon="close"
+                  accessibilityLabel={`Quitar ${item.title}`}
+                  onPress={() =>
+                    void removeSubtask(db, item.id)
+                      .then(() => listSubtasks(db, task.id))
+                      .then(setSubtasks)
+                      .then(() => refreshStore(db))
+                  }
+                />
+              </View>
+            ))}
+            {adding ? (
+              <TextField
+                label="Nuevo paso"
+                placeholder="Nuevo paso"
+                value={step}
+                autoFocus
+                inputRef={stepInputRef}
+                onChangeText={setStep}
+                onSubmitEditing={() => void addStep()}
+                submitBehavior="submit"
+                returnKeyType="done"
+              />
+            ) : (
+              <Button variant="ghost" label="+ Agregar paso" onPress={() => setAdding(true)} />
+            )}
+          </View>
+          <TextField
+            label="Notas"
+            value={note}
+            multiline
+            onChangeText={setNote}
+            onBlur={() => void savePatch({ description: note })}
+          />
+        </View>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { gap: space.lg },
+  hasFooter: { paddingBottom: 96 },
+  topbar: { flexDirection: 'row', justifyContent: 'space-between' },
+  titleBlock: { gap: space.xs },
+  title: {
+    ...textStyles.title,
+    minHeight: touch.minTarget,
+    paddingHorizontal: 0,
+    borderBottomWidth: dimensions.border,
+    textAlignVertical: 'center',
+  },
+  section: { gap: space.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  status: { padding: space.md, gap: space.md },
+  stepRow: {
+    minHeight: touch.minTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+  },
+  stepTitle: { flex: 1 },
+  stepInput: {
+    minHeight: touch.minTarget,
+    borderBottomWidth: dimensions.border,
+    paddingHorizontal: space.sm,
+  },
+  missing: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.md },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.xs },
+  postpone: { gap: space.xs },
+  footer: {
+    position: 'absolute',
+    zIndex: 2,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    paddingHorizontal: space.md,
+    paddingTop: space.sm,
+    gap: space.xs,
+  },
+  flex: { flex: 1 },
+});
