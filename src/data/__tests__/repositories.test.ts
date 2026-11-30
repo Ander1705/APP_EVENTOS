@@ -1,0 +1,174 @@
+/** @jest-environment node */
+import { createCategory, deleteCategory, listCategories } from '../categories';
+import { migrate } from '../database';
+import {
+  cancelTask,
+  completeTask,
+  createTask,
+  listOverdue,
+  listTasksForDate,
+  restoreTask,
+  rescheduleTask,
+  updateTask,
+} from '../tasks';
+import { addSubtask, listSubtasks, removeSubtask, toggleSubtask } from '../subtasks';
+import { ValidationError } from '../../domain/validation';
+import { createSqlJsDb } from './sqljsDb';
+import { describe, expect, test } from '@jest/globals';
+
+describe('repositorios SQLite', () => {
+  test('migración inicial y repetible', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
+      user_version: 1,
+    });
+    expect(await listCategories(db)).toMatchObject([
+      { name: 'Trabajo', position: 0 },
+      { name: 'Estudio', position: 1 },
+      { name: 'Personal', position: 2 },
+      { name: 'Trámites', position: 3 },
+    ]);
+    await migrate(db);
+    expect(await listCategories(db)).toHaveLength(4);
+    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
+      user_version: 1,
+    });
+  });
+
+  test('creación, validación, orden y estados de tareas', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    const t = await createTask(
+      db,
+      {
+        title: '  Pagar recibo de la luz ',
+        date: '2026-12-04',
+        time: '15:00',
+        categoryId: 'cat_tramites',
+        priority: 'alta',
+        estimatedMinutes: 15,
+      },
+      1000,
+      () => 't1',
+    );
+    expect(t).toMatchObject({
+      id: 't1',
+      title: 'Pagar recibo de la luz',
+      description: null,
+      status: 'pendiente',
+      timezone: 'America/Bogota',
+      alarmMode: false,
+      createdAt: 1000,
+      updatedAt: 1000,
+      completedAt: null,
+      cancelledAt: null,
+    });
+    const invalid = [
+      [{ title: '   ', date: '2026-12-04' }, 'Escribe qué tienes que hacer.'],
+      [{ title: 'ok', date: '2026-02-30' }, 'Esa fecha no existe.'],
+      [{ title: 'ok', date: '2026-12-04', time: '24:00' }, 'Esa hora no existe.'],
+      [
+        { title: 'ok', date: '2026-12-04', estimatedMinutes: 0 },
+        'El tiempo estimado debe ser mayor que cero.',
+      ],
+    ] as const;
+    for (const [input, message] of invalid)
+      await expect(createTask(db, input as never)).rejects.toThrow(new ValidationError(message));
+    const orderDb = await createSqlJsDb();
+    await migrate(orderDb);
+    await createTask(orderDb, { title: 'A', date: '2026-12-04', time: '15:00' }, 1, () => 'A');
+    await createTask(orderDb, { title: 'B', date: '2026-12-04' }, 2, () => 'B');
+    await createTask(orderDb, { title: 'C', date: '2026-12-04', time: '08:30' }, 3, () => 'C');
+    await createTask(orderDb, { title: 'E', date: '2026-12-04', time: '08:30' }, 4, () => 'E');
+    await createTask(orderDb, { title: 'D', date: '2026-12-05' }, 1, () => 'D');
+    expect((await listTasksForDate(orderDb, '2026-12-04')).map(({ id }) => id)).toEqual([
+      'B',
+      'C',
+      'E',
+      'A',
+    ]);
+    expect(await completeTask(db, 't1', 2000)).toMatchObject({
+      status: 'hecha',
+      completedAt: 2000,
+      cancelledAt: null,
+      updatedAt: 2000,
+    });
+    expect(await restoreTask(db, 't1', 3000)).toMatchObject({
+      status: 'pendiente',
+      completedAt: null,
+      updatedAt: 3000,
+    });
+    expect(await cancelTask(db, 't1', 4000)).toMatchObject({
+      status: 'cancelada',
+      cancelledAt: 4000,
+      completedAt: null,
+    });
+  });
+
+  test('vencidas, edición, reprogramación y categorías', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    for (const [id, date, time] of [
+      ['P1', '2026-12-02', '10:00'],
+      ['P2', '2026-12-03', null],
+      ['P3', '2026-12-03', '09:00'],
+      ['P4', '2026-12-04', '07:00'],
+      ['H1', '2026-12-01', null],
+    ] as const)
+      await createTask(db, { title: id, date, time }, 1, () => id);
+    await completeTask(db, 'H1', 2);
+    expect((await listOverdue(db, '2026-12-04')).map(({ id }) => id)).toEqual(['P1', 'P2', 'P3']);
+    await createTask(
+      db,
+      { title: 'Luz', date: '2026-12-04', categoryId: 'cat_trabajo' },
+      3,
+      () => 't1',
+    );
+    expect(await updateTask(db, 't1', { title: 'Pagar el agua', time: null }, 5000)).toMatchObject({
+      title: 'Pagar el agua',
+      time: null,
+      updatedAt: 5000,
+    });
+    await expect(updateTask(db, 'no-existe', { title: 'x' })).rejects.toThrow(
+      'No encontré esa tarea.',
+    );
+    expect(await rescheduleTask(db, 't1', '2026-12-05', '07:00', 6000)).toMatchObject({
+      date: '2026-12-05',
+      time: '07:00',
+    });
+    expect(
+      await createCategory(db, { name: 'Gimnasio', colorKey: 'personal' }, 1, () => 'c1'),
+    ).toMatchObject({ position: 4 });
+    await expect(createCategory(db, { name: 'trabajo', colorKey: 'personal' })).rejects.toThrow(
+      new ValidationError('Ya tienes una categoría con ese nombre.'),
+    );
+    await expect(createCategory(db, { name: 'TRÁMITES', colorKey: 'tramites' })).rejects.toThrow(
+      new ValidationError('Ya tienes una categoría con ese nombre.'),
+    );
+    await expect(createCategory(db, { name: 'tramites', colorKey: 'tramites' })).rejects.toThrow(
+      new ValidationError('Ya tienes una categoría con ese nombre.'),
+    );
+    await deleteCategory(db, 'cat_trabajo');
+    expect(
+      await db.getFirstAsync<{ category_id: string | null }>(
+        'SELECT category_id FROM tasks WHERE id = ?',
+        ['t1'],
+      ),
+    ).toEqual({ category_id: null });
+  });
+
+  test('subtareas conservan posición y alternan completado', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    await createTask(db, { title: 'Tarea', date: '2026-12-04' }, 1, () => 't1');
+    const a = await addSubtask(db, 't1', 'Uno', () => 's1');
+    const b = await addSubtask(db, 't1', 'Dos', () => 's2');
+    await addSubtask(db, 't1', 'Tres', () => 's3');
+    expect((await listSubtasks(db, 't1')).map(({ position }) => position)).toEqual([0, 1, 2]);
+    expect(await toggleSubtask(db, a.id)).toMatchObject({ done: true });
+    expect(await toggleSubtask(db, a.id)).toMatchObject({ done: false });
+    await removeSubtask(db, b.id);
+    expect((await listSubtasks(db, 't1')).map(({ title }) => title)).toEqual(['Uno', 'Tres']);
+  });
+});

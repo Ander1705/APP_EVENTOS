@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as RouterThemeProvider } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SQLiteProvider } from 'expo-sqlite';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFaroFonts } from '../ui/theme/fonts';
 import { ThemeProvider, useTheme } from '../ui/theme/ThemeProvider';
+import { DATABASE_NAME, migrate } from '../data/database';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -24,9 +26,13 @@ export default function RootLayout() {
   if (!loaded && !error) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider>
-        <Navigation />
-      </ThemeProvider>
+      <Suspense fallback={null}>
+        <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrate} useSuspense>
+          <ThemeProvider>
+            <Navigation />
+          </ThemeProvider>
+        </SQLiteProvider>
+      </Suspense>
     </GestureHandlerRootView>
   );
 }

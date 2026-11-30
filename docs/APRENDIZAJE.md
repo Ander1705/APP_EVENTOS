@@ -72,6 +72,22 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 
 **Reducir movimiento**: ajuste de accesibilidad del celular. Si está activo, Faro no hace escalas, deslizamientos ni parpadeos: solo cambios de color o fundidos.
 
+**SQLite**: una base de datos completa guardada en un solo archivo dentro del celular. No necesita internet ni servidor.
+
+**Tabla, fila y columna**: una tabla es como una hoja de cálculo (`tasks`); cada fila es una tarea y cada columna un dato (`title`, `date`).
+
+**Migración**: un cambio numerado a la estructura de la base de datos (crear una tabla, agregar una columna). La base recuerda la última aplicada en `PRAGMA user_version` y al abrir la app corre solo las que faltan, sin perder datos.
+
+**Clave foránea (FOREIGN KEY)**: una columna que apunta a la fila de otra tabla (`tasks.category_id` apunta a `categories.id`). SQLite solo las hace cumplir si se activa `PRAGMA foreign_keys = ON` al abrir la base.
+
+**Transacción**: un grupo de cambios que se aplica completo o no se aplica. Si una migración falla a la mitad, se deshace entera.
+
+**Repositorio**: funciones como `createTask()` o `listTasksForDate()` que son la única puerta a la base de datos. Las pantallas nunca escriben SQL.
+
+**UUID**: un identificador aleatorio tan largo que en la práctica nunca se repite (ej. `3f1c...`). Sirve para que dos celulares no generen el mismo id.
+
+**Prueba automática (Jest)**: un programa pequeño que llama a nuestras funciones con datos conocidos y comprueba que el resultado es el esperado (`npm test`). En las pruebas de la base de datos se usa `sql.js`, que es SQLite real compilado para correr en el computador.
+
 **Git hook (`commit-msg`)**: un script que git ejecuta antes de aceptar un commit. El nuestro rechaza mensajes con firmas o atribuciones. Vive en `.git/hooks/`, que no se sube al repositorio, así que hay que reinstalarlo si se clona el proyecto en otro lado.
 
 ## Decisiones
@@ -102,7 +118,7 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 ## Errores y aprendizajes
 
 - La plantilla de Expo 58 trae su propio repositorio git y un `LICENSE` con copyright de Expo. No se copiaron al proyecto: el repositorio se creó limpio y la licencia la decide el dueño del proyecto.
-- `npx expo install eslint ... -- --dev` en Git Bash instaló las herramientas como dependencias normales y no como de desarrollo: el `--` no llegó a npm. En Windows la documentación de Expo indica escribirlo entre comillas (`"--" --dev`). Se corrigió con `npm install --save-dev` usando las mismas versiones. Lección: después de instalar, revisar en `package.json` que cada paquete quedó en la sección correcta.
+- `npx expo install eslint ... -- --dev` en Git Bash instaló las herramientas como dependencias normales y no como de desarrollo: el `--` no llegó a npm. En Windows la documentación de Expo indica escribirlo entre comillas (`"--" --dev`). Se corrigió con `npm install --save-dev` usando las mismas versiones. Lección: después de instalar, revisar en `package.json` que cada paquete quedó en la sección correcta. Volvió a pasar en PowerShell con `"--" --save-dev`; la forma confiable es instalar las dependencias de desarrollo con `npm install --save-dev paquete@version`, usando la versión que indica Expo.
 - La primera compilación falló con `ninja: error: mkdir(...): No such file or directory`. Causa: Reanimated tiene código C++ en carpetas muy profundas y la ruta de compilación llegaba a unos 270 caracteres. Windows tenía activadas las rutas largas (`LongPathsEnabled = 1`), pero el `ninja` 1.10.2 que trae el CMake 3.22.1 del SDK no sabe usarlas. Solución: reemplazar `%LOCALAPPDATA%\Android\Sdk\cmake\3.22.1\bin\ninja.exe` por la versión oficial 1.13.2 (verificada con su checksum). La versión vieja quedó guardada como `ninja-1.10.2-respaldo.exe`. Si Gradle instala otra versión de CMake, hay que repetir el cambio. Alternativa si vuelve a pasar: mover el proyecto a una ruta corta como `C:\dev\faro`.
 - En el celular la pantalla no se desplazaba, aunque en la web sí. Causa: el `ScrollView` tenía `contentContainerStyle` con `flex: 1`, que fija la altura del contenido al alto de la pantalla; en Android eso impide desplazarse. Se usa `flexGrow: 1`, que deja crecer el contenido. Lección: lo que funciona en la web no está probado en el celular.
 - "No vibra" no era un error: el celular tenía desactivada la opción del sistema "Respuesta háptica", y Android no deja vibrar al tocar si el usuario la apagó. Las alarmas usarán otro mecanismo que no depende de esa opción.

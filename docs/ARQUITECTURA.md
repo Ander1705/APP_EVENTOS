@@ -53,9 +53,34 @@ El código se organiza en capas. Cada capa solo conoce a las que están debajo d
 
 Por qué: "el 5 de cada mes a las 8:00 am" es una regla en hora local. Si se guardara en UTC y el celular cambiara de zona horaria, la tarea pasaría a sonar a otra hora.
 
-## Modelo de datos inicial
+## Base de datos (versión 1, Fase 2)
 
-Propuesta que se ajusta en la Fase 2.
+SQLite local con `expo-sqlite`. El archivo es `faro.db` y vive en el celular. Cada cambio de estructura es una migración numerada en `src/data/database.ts`; la base guarda en `PRAGMA user_version` cuál fue la última aplicada.
+
+```
+categories                     tasks                                   subtasks
+----------                     -----                                   --------
+id          TEXT (clave)  <--  category_id  TEXT (puede ser null)      id        TEXT (clave)
+name        TEXT               id           TEXT (clave)          <--  task_id   TEXT
+color_key   TEXT               title        TEXT                       title     TEXT
+position    INTEGER            description  TEXT                       done      0 / 1
+created_at  INTEGER            date         TEXT  'YYYY-MM-DD'         position  INTEGER
+                               time         TEXT  'HH:mm' o null
+                               timezone     TEXT  'America/Bogota'
+                               priority     alta / media / baja
+                               status       pendiente / hecha / cancelada
+                               estimated_minutes, alarm_mode
+                               completed_at, cancelled_at
+                               created_at, updated_at  (ms UTC)
+```
+
+- Si se borra una categoría, sus tareas quedan sin categoría (`ON DELETE SET NULL`). Si se borra una tarea, se borran sus subtareas (`ON DELETE CASCADE`).
+- "Vencida" y "ahora" no se guardan: se calculan comparando la fecha y la hora con el momento actual.
+- Los identificadores son UUID (`expo-crypto`), para que un respaldo o una sincronización futura no choque con otro dispositivo.
+
+## Modelo de datos completo (por fases)
+
+Las tablas que faltan se agregan con su migración en la fase que las usa.
 
 | Tabla | Para qué |
 | --- | --- |
