@@ -82,6 +82,10 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 
 **Transacción**: un grupo de cambios que se aplica completo o no se aplica. Si una migración falla a la mitad, se deshace entera.
 
+**zIndex**: orden de apilamiento. Entre dos elementos que se superponen, el de `zIndex` mayor queda encima y recibe los toques.
+
+**Relleno de datos (backfill)**: parte de una migración que llena la tabla nueva con datos para lo que ya existía. En la migración 3, cada tarea pendiente recibe los avisos por defecto (1 día, 1 h y 10 min).
+
 **Repositorio**: funciones como `createTask()` o `listTasksForDate()` que son la única puerta a la base de datos. Las pantallas nunca escriben SQL.
 
 **UUID**: un identificador aleatorio tan largo que en la práctica nunca se repite (ej. `3f1c...`). Sirve para que dos celulares no generen el mismo id.
@@ -153,6 +157,9 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 | 2026-11-30 | No mostrar "te aviso a las…" hasta la Fase 3 | Prometer un aviso que todavía no existe rompe la confianza, que es la promesa central de Faro | Mostrar la frase desde ya |
 | 2026-11-30 | Teclado con `KeyboardAvoidingView` de React Native (`behavior="padding"`) | Es lo que recomienda primero la guía de Expo para Android edge-to-edge y no agrega dependencias | `react-native-keyboard-controller` (plan B si se queda corto); `useAnimatedKeyboard` está deprecado |
 | 2026-11-30 | Versión web como aplicación de una sola página (`web.output: "single"`) | El renderizado en servidor no conoce el modo oscuro del sistema y dibujaba siempre el claro | `"server"` (para sitios web) |
+| 2026-11-30 | Cada aviso se guarda como "minutos antes de la tarea" en la tabla `reminders` (una fila por aviso) | Si la tarea se mueve, los avisos se mueven con ella sin recalcular nada; "a una hora exacta" se convierte a minutos antes (8:20 para una cita a las 8:50 = 30 min) | Guardar la hora exacta de cada aviso (se desfasa al mover la tarea) |
+| 2026-11-30 | Panel "Así te voy a avisar" con las horas exactas que calcula Faro | El usuario ve de antemano cuándo sonará cada aviso, y si alguno se movió por el horario silencioso; genera confianza | Mostrar solo "30 min antes" sin la hora real |
+| 2026-11-30 | Avisos por defecto 1 día, 1 h y 10 min, ya puestos en la captura rápida | Crear una tarea sigue siendo rápido y nadie se queda sin aviso por olvido; "Cambiar" los ajusta ahí mismo | Preguntar los avisos en cada tarea |
 
 ## Errores y aprendizajes
 
@@ -164,4 +171,6 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 - En la hoja inferior no se podía escribir: el campo tenía `value=""` fijo y nadie actualizaba el valor (faltaba `onChangeText`). En React eso es un campo "controlado": cada letra se borra al instante porque el valor vuelve a ser vacío. Ahora `onChangeText` es obligatorio en `TextField`, y TypeScript no deja repetir el error.
 - En Git Bash, las rutas del celular como `/sdcard/...` se convierten solas en rutas de Windows y los comandos de `adb` fallan sin avisar. Se evita con `MSYS_NO_PATHCONV=1` antes del comando.
 - En el cálculo de avisos, un valor esperado de una prueba estaba mal calculado (se olvidó que el aviso insistente viene activado por defecto). La prueba falló, se revisó la regla y se encontró además un fallo de diseño: con solo "1 día antes", la insistencia molestaba el día anterior. La regla quedó así: la insistencia empieza a la hora de la tarea. Lección: una prueba que falla no siempre es un error del código; a veces revela un error en la regla. Por eso nunca se cambia una prueba solo para que pase.
+- En el detalle, la barra fija de abajo ("Hecho" / "Posponer") tenía `zIndex: 2` y tapaba los botones de las hojas inferiores. No se notaba porque las hojas anteriores eran bajitas; apareció con la hoja "Agregar aviso". Ahora la barra se esconde mientras hay una hoja abierta. Lección: un `zIndex` alto "por si acaso" termina tapando cosas que llegan después.
+- Al meter una transacción dentro de `createTask`, `duplicateTask` dejó de ser atómico (SQLite no permite una transacción dentro de otra, así que se quitó la de afuera). Si algo fallaba a mitad de la copia, quedaba una tarea duplicada a medias. Se separó una función interna sin transacción y cada operación pública abre la suya. Lección: "atómico" significa todo o nada; hay que pensar quién abre la transacción.
 - `.gitattributes` fija los finales de línea en LF. Sin él, git en Windows convierte los archivos a CRLF al sacarlos del repositorio y Prettier marca cada línea como error.

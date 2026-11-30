@@ -38,6 +38,17 @@ import { OverflowMenu } from '../../ui/components/OverflowMenu';
 import { Screen } from '../../ui/components/Screen';
 import { TextField } from '../../ui/components/TextField';
 import { Snackbar } from '../../ui/components/Snackbar';
+import { SwitchRow } from '../../ui/components/SwitchRow';
+import { PlanPanel } from '../../ui/components/PlanPanel';
+import { listReminderOffsets } from '../../data/reminders';
+import { computeReminders, DEFAULT_REMINDER_SETTINGS } from '../../domain/scheduling/reminders';
+import {
+  dayPhrase,
+  describePlanned,
+  formatOffset,
+  offsetForExactTime,
+} from '../../domain/scheduling/describe';
+import { localToInstant } from '../../domain/scheduling/time';
 import { useTheme } from '../../ui/theme/ThemeProvider';
 import {
   category as categoryTokens,
@@ -48,8 +59,8 @@ import {
   type as textStyles,
 } from '../../ui/theme/tokens';
 
-type Dialog = 'date' | 'time' | null;
-type Sheet = 'category' | 'postpone' | null;
+type Dialog = 'date' | 'time' | 'reminder-time' | null;
+type Sheet = 'category' | 'postpone' | 'reminder' | null;
 const colorNames: Record<CategoryColorKey, string> = {
   trabajo: 'Azul',
   estudio: 'Amarillo',
@@ -70,8 +81,12 @@ export default function TaskDetailScreen() {
   const store = useTasksStore();
   const refreshStore = useTasksStore((state) => state.refresh);
   const updateTask = useTasksStore((state) => state.update);
+  const setReminders = useTasksStore((state) => state.setReminders);
   const [task, setTask] = useState<Task | null>(null);
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
+  const [reminderOffsets, setReminderOffsets] = useState<number[]>([]);
+  const [selectedReminder, setSelectedReminder] = useState<number | null>(null);
+  const [exactReminderError, setExactReminderError] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [menu, setMenu] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -86,6 +101,7 @@ export default function TaskDetailScreen() {
   const [categoryError, setCategoryError] = useState<string>();
   const [colorKey, setColorKey] = useState<CategoryColorKey>('trabajo');
   const [saving, setSaving] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const errorMessage = useTasksStore((state) => state.errorMessage);
   const clearError = useTasksStore((state) => state.clearError);
   const reportError = useTasksStore((state) => state.reportError);
@@ -93,11 +109,13 @@ export default function TaskDetailScreen() {
     if (!id) return;
     try {
       const next = await getTask(db, id);
+      setNow(Date.now());
       setTask(next);
       if (next) {
         setTitle(next.title);
         setNote(next.description ?? '');
         setSubtasks(await listSubtasks(db, next.id));
+        setReminderOffsets(await listReminderOffsets(db, next.id));
       }
       await refreshStore(db);
       setLoaded(true);
@@ -170,6 +188,56 @@ export default function TaskDetailScreen() {
   const tomorrow = addDays(todayDate, 1);
   const isDone = task?.status !== 'pendiente';
   const categories = store.categories;
+  const planned =
+    task && today
+      ? computeReminders(
+          {
+            id: task.id,
+            date: task.date,
+            time: task.time,
+            timezone: task.timezone,
+            status: task.status,
+            alarmMode: task.alarmMode,
+            reminderOffsets,
+          },
+          DEFAULT_REMINDER_SETTINGS,
+          now,
+        ).map((item) => ({
+          ...describePlanned(item, today, task.timezone),
+          kind: item.kind,
+        }))
+      : [];
+  const reminderFireAt =
+    task && selectedReminder !== null
+      ? localToInstant(
+          task.date,
+          task.time ?? DEFAULT_REMINDER_SETTINGS.allDayTime,
+          task.timezone,
+        ) -
+        selectedReminder * 60000
+      : null;
+  const reminderPreview =
+    task && today && reminderFireAt !== null
+      ? {
+          ...describePlanned(
+            {
+              taskId: task.id,
+              kind: 'aviso',
+              fireAt: reminderFireAt,
+              offsetMinutes: selectedReminder,
+              movedByQuietHours: false,
+            },
+            today,
+            task.timezone,
+          ),
+          localDate: toLocalParts(reminderFireAt, task.timezone).date,
+        }
+      : null;
+  const changeReminders = async (offsets: number[]) => {
+    if (!task) return;
+    await setReminders(db, task.id, offsets);
+    setReminderOffsets(await listReminderOffsets(db, task.id));
+  };
   const makeCategory = async () => {
     try {
       const created = await store.addCategory(db, { name: categoryName, colorKey });
@@ -254,12 +322,18 @@ export default function TaskDetailScreen() {
           {errorMessage ? (
             <Snackbar message={errorMessage} onHide={clearError} visibleKey={errorMessage.length} />
           ) : null}
-          {footer ? footerActions : null}
+          {footer && sheet === null ? footerActions : null}
           <OverflowMenu visible={menu} items={menuItems} onClose={() => setMenu(false)} />
           <BottomSheet
             visible={sheet !== null}
             onClose={() => setSheet(null)}
-            title={sheet === 'category' ? 'Nueva categoría' : 'Posponer'}>
+            title={
+              sheet === 'category'
+                ? 'Nueva categoría'
+                : sheet === 'reminder'
+                  ? 'Agregar aviso'
+                  : 'Posponer'
+            }>
             {sheet === 'category' ? (
               <>
                 <TextField
@@ -298,6 +372,62 @@ export default function TaskDetailScreen() {
                   />
                 </View>
               </>
+            ) : sheet === 'reminder' && task ? (
+              <>
+                <FaroText variant="callout" tone="secondary">
+                  La tarea es {dayPhrase(task.date, today ?? task.date)}
+                  {task.time
+                    ? ` a las ${formatTime12(task.time)}`
+                    : `, todo el día (${formatTime12(DEFAULT_REMINDER_SETTINGS.allDayTime)})`}
+                </FaroText>
+                <View style={styles.chips}>
+                  {[5, 10, 15, 30, 60, 120, 1440, 2880]
+                    .filter((offset) => !reminderOffsets.includes(offset))
+                    .map((offset) => (
+                      <Chip
+                        key={offset}
+                        label={formatOffset(offset).replace(/ antes$/, '')}
+                        selected={selectedReminder === offset}
+                        onPress={() => {
+                          setSelectedReminder(offset);
+                          setExactReminderError(false);
+                        }}
+                      />
+                    ))}
+                  <Chip
+                    label="A una hora exacta"
+                    selected={
+                      selectedReminder !== null &&
+                      ![5, 10, 15, 30, 60, 120, 1440, 2880].includes(selectedReminder)
+                    }
+                    onPress={() => setDialog('reminder-time')}
+                  />
+                </View>
+                {exactReminderError ? (
+                  <FaroText variant="footnote" tone="danger">
+                    Ese aviso queda después de la tarea. Elige una hora anterior.
+                  </FaroText>
+                ) : null}
+                {reminderPreview ? (
+                  <FaroText variant="footnote" tone="secondary">
+                    Te avisa {dayPhrase(reminderPreview.localDate, today ?? task.date)} a las{' '}
+                    {reminderPreview.time}
+                  </FaroText>
+                ) : null}
+                <View style={styles.actions}>
+                  <Button variant="ghost" label="Cancelar" onPress={() => setSheet(null)} />
+                  <Button
+                    label="Agregar aviso"
+                    disabled={selectedReminder === null}
+                    onPress={() => {
+                      if (selectedReminder !== null)
+                        void changeReminders([...reminderOffsets, selectedReminder]).then(() =>
+                          setSheet(null),
+                        );
+                    }}
+                  />
+                </View>
+              </>
             ) : (
               <View style={styles.postpone}>
                 {(['10min', '1h', 'manana'] as const).map((kind, index) => (
@@ -318,13 +448,37 @@ export default function TaskDetailScreen() {
           </BottomSheet>
           {dialog && task ? (
             <DateTimeDialog
-              mode={dialog}
+              mode={dialog === 'reminder-time' ? 'time' : dialog}
               value={localDateToDate(
-                dialog === 'date' ? task.date : todayDate,
-                dialog === 'time' ? task.time : null,
+                task.date,
+                dialog === 'time' || dialog === 'reminder-time' ? task.time : null,
               )}
               minimumDate={dialog === 'date' ? localDateToDate(todayDate, '00:00') : undefined}
-              onPick={dialog === 'date' ? pickDate : pickTime}
+              onPick={
+                dialog === 'date'
+                  ? pickDate
+                  : (value) => {
+                      if (dialog === 'reminder-time') {
+                        const pickedTime = dateToLocalTime(value);
+                        const offset = offsetForExactTime(
+                          {
+                            date: task.date,
+                            time: task.time ?? DEFAULT_REMINDER_SETTINGS.allDayTime,
+                          },
+                          { date: task.date, time: pickedTime },
+                          task.timezone,
+                        );
+                        if (offset === null) {
+                          setExactReminderError(true);
+                          setSelectedReminder(null);
+                        } else {
+                          setExactReminderError(false);
+                          setSelectedReminder(offset);
+                        }
+                        setDialog(null);
+                      } else pickTime(value);
+                    }
+              }
               onClose={() => setDialog(null)}
             />
           ) : null}
@@ -424,6 +578,46 @@ export default function TaskDetailScreen() {
               <Chip label="Elegir hora" onPress={openTime} />
             </View>
           </View>
+          {task.status === 'pendiente' ? (
+            <View style={styles.section}>
+              <FaroText variant="callout" tone="secondary">
+                Avisos
+              </FaroText>
+              <View style={styles.chips}>
+                {reminderOffsets.map((offset) => {
+                  const label = formatOffset(offset);
+                  return (
+                    <Chip
+                      key={offset}
+                      label={label}
+                      trailingIcon="close"
+                      accessibilityLabel={`Quitar aviso ${label}`}
+                      onPress={() =>
+                        void changeReminders(reminderOffsets.filter((item) => item !== offset))
+                      }
+                    />
+                  );
+                })}
+                <Chip
+                  label="+ Agregar aviso"
+                  onPress={() => {
+                    setSelectedReminder(null);
+                    setExactReminderError(false);
+                    setSheet('reminder');
+                  }}
+                />
+              </View>
+              <SwitchRow
+                title="Modo alarma"
+                description="Suena como despertador, aunque el celular esté bloqueado"
+                value={task.alarmMode}
+                onValueChange={(alarmMode) => {
+                  void savePatch({ alarmMode }).then(() => setTask({ ...task, alarmMode }));
+                }}
+              />
+              <PlanPanel items={planned} />
+            </View>
+          ) : null}
           <View style={styles.section}>
             <FaroText variant="callout" tone="secondary">
               Categoría

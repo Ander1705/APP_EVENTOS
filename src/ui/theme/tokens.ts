@@ -157,6 +157,8 @@ export const dimensions = {
   buttonLarge: 56,
   fab: 60,
   iconDefault: 24,
+  iconSmall: 16,
+  switchRowMinHeight: 56,
   buttonIcon: 20,
   ledTextShadow: 12,
   sheetHandleWidth: 36,

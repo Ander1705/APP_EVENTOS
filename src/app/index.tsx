@@ -43,6 +43,9 @@ import { Snackbar } from '../ui/components/Snackbar';
 import { TextField } from '../ui/components/TextField';
 import { useTheme } from '../ui/theme/ThemeProvider';
 import { motion, space } from '../ui/theme/tokens';
+import { SwitchRow } from '../ui/components/SwitchRow';
+import { summarizeOffsets, formatOffset } from '../domain/scheduling/describe';
+import { DEFAULT_REMINDER_OFFSETS } from '../domain/scheduling/reminders';
 
 type Sheet = 'new' | 'postpone' | 'settings' | null;
 
@@ -78,6 +81,9 @@ export default function HomeScreen() {
   const [title, setTitle] = useState('');
   const [selectedDay, setSelectedDay] = useState<'today' | 'tomorrow'>('today');
   const [selectedTime, setSelectedTime] = useState<LocalTime | null>(null);
+  const [alarmMode, setAlarmMode] = useState(false);
+  const [reminderOffsets, setReminderOffsets] = useState<number[]>(DEFAULT_REMINDER_OFFSETS);
+  const [showReminderOptions, setShowReminderOptions] = useState(false);
   const [formError, setFormError] = useState<string>();
   const [showFinished, setShowFinished] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -103,6 +109,9 @@ export default function HomeScreen() {
     setTitle('');
     setSelectedDay('today');
     setSelectedTime(null);
+    setAlarmMode(false);
+    setReminderOffsets(DEFAULT_REMINDER_OFFSETS);
+    setShowReminderOptions(false);
     setSelectedDate(null);
     setFormError(undefined);
     setSheet('new');
@@ -121,7 +130,13 @@ export default function HomeScreen() {
       const date =
         selectedDate ?? (today ? (selectedDay === 'today' ? today : addDays(today, 1)) : null);
       if (!date) return;
-      const saved = await addTask(db, { title, date, time: selectedTime });
+      const saved = await addTask(db, {
+        title,
+        date,
+        time: selectedTime,
+        alarmMode,
+        reminderOffsets,
+      });
       if (!saved) return;
       if (today) showNotice(savedMessage(date, selectedTime, today));
       setSheet(null);
@@ -236,6 +251,42 @@ export default function HomeScreen() {
                   ) : null}
                   <Chip label="Otra hora" onPress={() => setPicker('new-time')} />
                 </View>
+                <SwitchRow
+                  title="Modo alarma"
+                  description="Para lo que no se te puede pasar"
+                  value={alarmMode}
+                  onValueChange={setAlarmMode}
+                />
+                <View style={styles.reminderSummary}>
+                  <FaroText variant="footnote" tone="secondary">
+                    {summarizeOffsets(reminderOffsets)}
+                  </FaroText>
+                  <Button
+                    variant="ghost"
+                    label={showReminderOptions ? 'Listo' : 'Cambiar'}
+                    onPress={() => setShowReminderOptions(!showReminderOptions)}
+                  />
+                </View>
+                {showReminderOptions ? (
+                  <View style={styles.chipRow}>
+                    {[0, 10, 30, 60, 1440].map((offset) => (
+                      <Chip
+                        key={offset}
+                        label={
+                          offset === 0 ? 'A la hora' : formatOffset(offset).replace(/ antes$/, '')
+                        }
+                        selected={reminderOffsets.includes(offset)}
+                        onPress={() =>
+                          setReminderOffsets((current) =>
+                            current.includes(offset)
+                              ? current.filter((item) => item !== offset)
+                              : [...current, offset],
+                          )
+                        }
+                      />
+                    ))}
+                  </View>
+                ) : null}
                 <View style={styles.sheetActions}>
                   <Button variant="ghost" label="Cancelar" onPress={() => setSheet(null)} />
                   <Button
@@ -639,6 +690,12 @@ const styles = StyleSheet.create({
   taskGroup: { gap: space.xs },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   sheetActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.xs },
+  reminderSummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.xs,
+  },
   postponeActions: { gap: space.xs },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md },
   emptyDescription: { textAlign: 'center' },

@@ -149,7 +149,18 @@ export function TaskTicket({
     <Animated.View style={animated}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${turn !== undefined ? `Turno ${turn}. ` : ''}${title}. ${labels[state]}. ${time}.${categoryName ? ` Categor\u00eda ${categoryName}` : ''}${priority ? `. Prioridad ${priority}` : ''}${alarm ? '. Con alarma' : ''}`}
+        accessibilityLabel={[
+          turn !== undefined ? `Turno ${turn}` : '',
+          title,
+          labels[state],
+          time ? `${time}${timeSuffix ? ` ${timeSuffix}` : ''}` : '',
+          categoryName ? `Categoría ${categoryName}` : '',
+          priority ? `Prioridad ${priority}` : '',
+          alarm ? 'Con alarma' : '',
+        ]
+          .filter(Boolean)
+          .map((part) => part.replace(/\.$/, ''))
+          .join('. ')}
         onPressIn={() => scale.set(motion.ticketPressScale)}
         onPressOut={() => scale.set(1)}
         onPress={onPress}

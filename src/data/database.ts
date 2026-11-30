@@ -18,6 +18,9 @@ CREATE TABLE subtasks (id TEXT PRIMARY KEY NOT NULL, task_id TEXT NOT NULL REFER
 CREATE INDEX idx_subtasks_task ON subtasks (task_id, position);
 INSERT INTO categories (id, name, color_key, position, created_at) VALUES ('cat_trabajo','Trabajo','trabajo',0,0), ('cat_estudio','Estudio','estudio',1,0), ('cat_personal','Personal','personal',2,0), ('cat_tramites','Trámites','tramites',3,0);`,
   `CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);`,
+  `CREATE TABLE reminders (id TEXT PRIMARY KEY NOT NULL, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, offset_minutes INTEGER NOT NULL CHECK (offset_minutes >= 0), UNIQUE (task_id, offset_minutes));
+CREATE INDEX idx_reminders_task ON reminders (task_id);
+INSERT INTO reminders (id, task_id, offset_minutes) SELECT lower(hex(randomblob(16))), t.id, o.m FROM tasks t, (SELECT 1440 AS m UNION ALL SELECT 60 UNION ALL SELECT 10) o WHERE t.status = 'pendiente';`,
 ];
 
 export async function migrate(db: Db): Promise<void> {

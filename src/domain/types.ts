@@ -58,6 +58,7 @@ export interface NewTaskInput {
   priority?: Priority;
   estimatedMinutes?: number | null;
   alarmMode?: boolean;
+  reminderOffsets?: number[];
 }
 
 export type TaskPatch = Partial<

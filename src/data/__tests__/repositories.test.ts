@@ -1,12 +1,13 @@
 /** @jest-environment node */
 import { createCategory, deleteCategory, listCategories } from '../categories';
-import { migrate } from '../database';
+import { MIGRATIONS, migrate } from '../database';
 import { getThemeMode, setSetting, setThemeMode } from '../settings';
 import {
   cancelTask,
   completeTask,
   createTask,
   duplicateTask,
+  getTask,
   listOverdue,
   listPendingBetween,
   listTasksForDate,
@@ -23,6 +24,7 @@ import {
 } from '../subtasks';
 import { ValidationError } from '../../domain/validation';
 import { createSqlJsDb } from './sqljsDb';
+import { listReminderOffsets, setReminderOffsets } from '../reminders';
 import { describe, expect, test } from '@jest/globals';
 
 describe('repositorios SQLite', () => {
@@ -68,6 +70,23 @@ describe('repositorios SQLite', () => {
     await expect(duplicateTask(db, 'no-existe')).rejects.toThrow('No encontré esa tarea.');
   });
 
+  test('revierte la copia si falla al crear una subtarea', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    await createTask(db, { title: 'Tarea', date: '2026-12-04' }, 1, () => 's1');
+    await addSubtask(db, 's1', 'Paso', () => 's2');
+    let calls = 0;
+    const ids = () => {
+      calls += 1;
+      if (calls === 1) return 't9';
+      throw new Error('fallo');
+    };
+
+    await expect(duplicateTask(db, 's1', 2, ids)).rejects.toThrow('fallo');
+    expect(await getTask(db, 't9')).toBeNull();
+    expect(await listReminderOffsets(db, 't9')).toEqual([]);
+  });
+
   test('crea una categoría con color cian', async () => {
     const db = await createSqlJsDb();
     await migrate(db);
@@ -81,7 +100,7 @@ describe('repositorios SQLite', () => {
     const db = await createSqlJsDb();
     await migrate(db);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 2,
+      user_version: 3,
     });
     expect(await listCategories(db)).toMatchObject([
       { name: 'Trabajo', position: 0 },
@@ -92,8 +111,26 @@ describe('repositorios SQLite', () => {
     await migrate(db);
     expect(await listCategories(db)).toHaveLength(4);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 2,
+      user_version: 3,
     });
+  });
+
+  test('la migración agrega avisos predeterminados solo a tareas pendientes', async () => {
+    const db = await createSqlJsDb();
+    await db.execAsync(MIGRATIONS[0]!);
+    await db.execAsync(MIGRATIONS[1]!);
+    await db.execAsync('PRAGMA user_version = 2');
+    for (const [id, status] of [
+      ['p1', 'pendiente'],
+      ['h1', 'hecha'],
+    ] as const)
+      await db.runAsync(
+        'INSERT INTO tasks (id, title, date, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, id, '2026-12-01', status, 1, 1],
+      );
+    await migrate(db);
+    expect(await listReminderOffsets(db, 'p1')).toEqual([1440, 60, 10]);
+    expect(await listReminderOffsets(db, 'h1')).toEqual([]);
   });
 
   test('guarda y valida la preferencia de tema', async () => {
@@ -104,6 +141,32 @@ describe('repositorios SQLite', () => {
     expect(await getThemeMode(db)).toBe('dark');
     await setSetting(db, 'theme', 'azul');
     expect(await getThemeMode(db)).toBe('system');
+  });
+
+  test('crea, reemplaza y duplica avisos', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    let reminderId = 0;
+    const nextReminderId = () => `r${++reminderId}`;
+    await createTask(db, { title: 'Por defecto', date: '2026-12-04' }, 1, () => 't1');
+    expect(await listReminderOffsets(db, 't1')).toEqual([1440, 60, 10]);
+    await createTask(
+      db,
+      { title: 'Personalizada', date: '2026-12-04', reminderOffsets: [30, 20] },
+      1,
+      () => 't2',
+    );
+    expect(await listReminderOffsets(db, 't2')).toEqual([30, 20]);
+    await setReminderOffsets(db, 't1', [10, 60, 10, 1440], nextReminderId);
+    expect(await listReminderOffsets(db, 't1')).toEqual([1440, 60, 10]);
+    await setReminderOffsets(db, 't1', [], nextReminderId);
+    expect(await listReminderOffsets(db, 't1')).toEqual([]);
+    await expect(setReminderOffsets(db, 't1', [-5])).rejects.toThrow(
+      new ValidationError('Ese aviso no es válido.'),
+    );
+    await setReminderOffsets(db, 't2', [30, 20], nextReminderId);
+    await duplicateTask(db, 't2', 2, () => 't3');
+    expect(await listReminderOffsets(db, 't3')).toEqual([30, 20]);
   });
 
   test('creación, validación, orden y estados de tareas', async () => {

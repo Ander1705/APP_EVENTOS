@@ -2,6 +2,8 @@ import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-n
 import { useTheme } from '../theme/ThemeProvider';
 import { dimensions, radius, space, touch } from '../theme/tokens';
 import { FaroText } from './FaroText';
+import { Icon } from './Icon';
+import type { IconName } from './Icon';
 
 export function Chip({
   label,
@@ -9,12 +11,14 @@ export function Chip({
   onPress,
   accessibilityLabel,
   dotColor,
+  trailingIcon,
 }: {
   label: string;
   selected?: boolean;
   onPress: (event: GestureResponderEvent) => void;
   accessibilityLabel?: string;
   dotColor?: string;
+  trailingIcon?: IconName;
 }) {
   const { colors } = useTheme();
   return (
@@ -35,6 +39,9 @@ export function Chip({
       <FaroText variant="callout" style={{ color: selected ? colors.bg : colors.textPrimary }}>
         {label}
       </FaroText>
+      {trailingIcon ? (
+        <Icon name={trailingIcon} size={dimensions.iconSmall} color={colors.textTertiary} />
+      ) : null}
     </Pressable>
   );
 }

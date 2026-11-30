@@ -25,6 +25,7 @@ import {
 import type { Db } from '../../data/database';
 import { subtaskProgress } from '../../data/subtasks';
 import { ValidationError } from '../../domain/validation';
+import { setReminderOffsets } from '../../data/reminders';
 
 type TasksState = {
   today: LocalDate | null;
@@ -47,6 +48,7 @@ type TasksState = {
   clearNotice: () => void;
   refresh: (db: Db, now?: number) => Promise<void>;
   addTask: (db: Db, input: NewTaskInput) => Promise<boolean>;
+  setReminders: (db: Db, taskId: string, offsets: number[]) => Promise<void>;
   complete: (db: Db, id: string) => Promise<void>;
   cancel: (db: Db, id: string) => Promise<void>;
   reschedule: (db: Db, id: string, date: LocalDate, time: LocalTime | null) => Promise<void>;
@@ -117,6 +119,14 @@ export const useTasksStore = create<TasksState>((set, get) => {
       } catch (error) {
         reportError(error);
         return false;
+      }
+    },
+    setReminders: async (db, taskId, offsets) => {
+      try {
+        await setReminderOffsets(db, taskId, offsets);
+        await refresh(db);
+      } catch (error) {
+        reportError(error);
       }
     },
     complete: async (db, id) => {

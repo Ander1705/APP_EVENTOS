@@ -7,9 +7,11 @@ import type {
   TaskPatch,
   TaskStatus,
 } from '../domain/types';
-import { validateTaskFields } from '../domain/validation';
+import { ValidationError, validateTaskFields } from '../domain/validation';
 import type { Db } from './database';
 import { addSubtask, listSubtasks } from './subtasks';
+import { listReminderOffsets } from './reminders';
+import { DEFAULT_REMINDER_OFFSETS } from '../domain/scheduling/reminders';
 
 type TaskRow = {
   id: string;
@@ -52,11 +54,11 @@ async function requireTask(db: Db, id: string): Promise<TaskRow> {
   return row;
 }
 
-export async function createTask(
+async function insertTask(
   db: Db,
   input: NewTaskInput,
-  now = Date.now(),
-  newId = randomUUID,
+  now: number,
+  newId: () => string,
 ): Promise<Task> {
   const fields = validateTaskFields(input);
   const task: Task = {
@@ -76,6 +78,9 @@ export async function createTask(
     createdAt: now,
     updatedAt: now,
   };
+  const reminderOffsets = input.reminderOffsets ?? DEFAULT_REMINDER_OFFSETS;
+  if (reminderOffsets.some((offset) => !Number.isInteger(offset) || offset < 0))
+    throw new ValidationError('Ese aviso no es válido.');
   await db.runAsync(
     'INSERT INTO tasks (id,title,description,date,time,timezone,category_id,priority,status,estimated_minutes,alarm_mode,completed_at,cancelled_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     [
@@ -96,7 +101,26 @@ export async function createTask(
       now,
     ],
   );
+  for (const offset of new Set(reminderOffsets))
+    await db.runAsync('INSERT INTO reminders (id, task_id, offset_minutes) VALUES (?, ?, ?)', [
+      `${task.id}-${offset}`,
+      task.id,
+      offset,
+    ]);
   return task;
+}
+
+export async function createTask(
+  db: Db,
+  input: NewTaskInput,
+  now = Date.now(),
+  newId = randomUUID,
+): Promise<Task> {
+  let task: Task | undefined;
+  await db.withTransactionAsync(async () => {
+    task = await insertTask(db, input, now, newId);
+  });
+  return task!;
 }
 
 export async function getTask(db: Db, id: string): Promise<Task | null> {
@@ -110,11 +134,11 @@ export async function duplicateTask(
   now = Date.now(),
   newId = randomUUID,
 ): Promise<Task> {
-  let duplicate!: Task;
+  let duplicate: Task | undefined;
   await db.withTransactionAsync(async () => {
     const source = await getTask(db, id);
     if (!source) throw new Error('No encontré esa tarea.');
-    duplicate = await createTask(
+    duplicate = await insertTask(
       db,
       {
         title: source.title,
@@ -125,6 +149,7 @@ export async function duplicateTask(
         priority: source.priority,
         estimatedMinutes: source.estimatedMinutes,
         alarmMode: source.alarmMode,
+        reminderOffsets: await listReminderOffsets(db, id),
       },
       now,
       newId,
@@ -132,7 +157,7 @@ export async function duplicateTask(
     for (const subtask of await listSubtasks(db, id))
       await addSubtask(db, duplicate.id, subtask.title, newId);
   });
-  return duplicate;
+  return duplicate!;
 }
 
 export async function updateTask(
