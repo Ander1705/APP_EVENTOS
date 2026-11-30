@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { BackHandler, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  BackHandler,
+  KeyboardAvoidingView,
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
@@ -137,31 +144,37 @@ export function BottomSheet({
           style={StyleSheet.absoluteFill}
         />
       </Animated.View>
-      <Animated.View
-        accessibilityViewIsModal
-        style={[styles.sheetPosition, sheetStyle]}
-        onLayout={(event) => height.set(event.nativeEvent.layout.height)}>
-        <GlassBlur
-          borderRadius={radius.xl}
-          material="thick"
-          style={[styles.sheet, { paddingBottom: insets.bottom + space.md }]}>
-          <GestureDetector gesture={gesture}>
-            <View style={styles.header}>
-              <View style={[styles.handle, { backgroundColor: colors.textTertiary }]} />
-              <FaroText variant="title" accessibilityRole="header">
-                {title}
-              </FaroText>
-            </View>
-          </GestureDetector>
-          {children}
-        </GlassBlur>
-      </Animated.View>
+      <KeyboardAvoidingView
+        behavior="padding"
+        pointerEvents="box-none"
+        style={[StyleSheet.absoluteFill, styles.sheetContainer]}>
+        <Animated.View
+          accessibilityViewIsModal
+          style={[styles.sheetPosition, sheetStyle]}
+          onLayout={(event) => height.set(event.nativeEvent.layout.height)}>
+          <GlassBlur
+            borderRadius={radius.xl}
+            material="thick"
+            style={[styles.sheet, { paddingBottom: insets.bottom + space.md }]}>
+            <GestureDetector gesture={gesture}>
+              <View style={styles.header}>
+                <View style={[styles.handle, { backgroundColor: colors.textTertiary }]} />
+                <FaroText variant="title" accessibilityRole="header">
+                  {title}
+                </FaroText>
+              </View>
+            </GestureDetector>
+            {children}
+          </GlassBlur>
+        </Animated.View>
+      </KeyboardAvoidingView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sheetPosition: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  sheetContainer: { justifyContent: 'flex-end' },
+  sheetPosition: { width: '100%' },
   sheet: {
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,

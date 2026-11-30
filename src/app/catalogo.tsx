@@ -76,6 +76,10 @@ const tickets = [
 export default function CatalogoScreen() {
   const [alternate, setAlternate] = useState(false);
   const [sheetVisible, setSheetVisible] = useState(false);
+  const [sectionTitle, setSectionTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [time, setTime] = useState('25:90');
+  const [sheetTitle, setSheetTitle] = useState('');
   return (
     <Screen
       scroll
@@ -85,7 +89,12 @@ export default function CatalogoScreen() {
           visible={sheetVisible}
           onClose={() => setSheetVisible(false)}
           title="Nueva tarea">
-          <TextField label={'T\u00edtulo'} value="" autoFocus={false} />
+          <TextField
+            label={'T\u00edtulo'}
+            value={sheetTitle}
+            onChangeText={setSheetTitle}
+            autoFocus={false}
+          />
           <View style={styles.row}>
             <Button variant="ghost" label="Cancelar" onPress={() => setSheetVisible(false)} />
             <Button label="Guardar tarea" onPress={() => setSheetVisible(false)} />
@@ -146,14 +155,21 @@ export default function CatalogoScreen() {
           <FaroText variant="title">Campo de texto</FaroText>
           <TextField
             label={'T\u00edtulo'}
-            value=""
+            value={sectionTitle}
+            onChangeText={setSectionTitle}
             placeholder="Ej. Pagar el recibo del agua"
             helper={'Lo \u00fanico obligatorio.'}
           />
-          <TextField label={'Descripci\u00f3n'} value="" multiline />
+          <TextField
+            label={'Descripci\u00f3n'}
+            value={description}
+            onChangeText={setDescription}
+            multiline
+          />
           <TextField
             label="Hora"
-            value="25:90"
+            value={time}
+            onChangeText={setTime}
             error={'Esa hora no existe. Usa el formato 3:20 p. m.'}
           />
         </View>

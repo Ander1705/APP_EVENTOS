@@ -18,7 +18,7 @@ export function TextField({
 }: {
   label: string;
   value: string;
-  onChangeText?: (text: string) => void;
+  onChangeText: (text: string) => void;
   placeholder?: string;
   helper?: string;
   error?: string;
