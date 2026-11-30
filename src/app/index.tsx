@@ -1,36 +1,35 @@
-import { useColorScheme, StyleSheet, Text } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import { Button } from '../ui/components/Button';
+import { FaroText } from '../ui/components/FaroText';
+import { Screen } from '../ui/components/Screen';
+import { space } from '../ui/theme/tokens';
 
 export default function HomeScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
-
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#000000' : '#FFFFFF' }]}>
-      <Text
-        accessibilityRole="header"
-        style={[styles.title, { color: isDark ? '#F5F5F5' : '#111111' }]}>
-        Faro
-      </Text>
-      <Text style={[styles.subtitle, { color: isDark ? '#F5F5F5' : '#111111' }]}>
-        Proyecto base listo.
-      </Text>
-    </SafeAreaView>
+    <Screen>
+      <View style={styles.content}>
+        <FaroText variant="largeTitle" accessibilityRole="header">
+          Faro
+        </FaroText>
+        <FaroText variant="body" tone="secondary">
+          Fase 1: sistema de diseño.
+        </FaroText>
+        <Button
+          variant="secondary"
+          label="Ver componentes"
+          onPress={() => router.push('/catalogo')}
+        />
+      </View>
+    </Screen>
   );
 }
-
 const styles = StyleSheet.create({
-  container: {
+  content: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
-  },
-  title: {
-    fontSize: 40,
-    fontWeight: '700',
-  },
-  subtitle: {
-    marginTop: 8,
-    fontSize: 16,
+    alignItems: 'flex-start',
+    padding: space.xl,
+    gap: space.md,
   },
 });

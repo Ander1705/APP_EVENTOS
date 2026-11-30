@@ -5,5 +5,5 @@ const eslintPluginPrettierRecommended = require('eslint-plugin-prettier/recommen
 module.exports = defineConfig([
   expoConfig,
   eslintPluginPrettierRecommended,
-  { ignores: ['dist/*', '.expo/*', 'android/*', 'ios/*'] },
+  { ignores: ['dist/*', '.expo/*', 'android/*', 'ios/*', 'expo-env.d.ts'] },
 ]);

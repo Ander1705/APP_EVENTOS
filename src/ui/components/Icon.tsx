@@ -1,0 +1,15 @@
+import { SymbolView } from 'expo-symbols';
+import type { ColorValue } from 'react-native';
+import { dimensions } from '../theme/tokens';
+export type IconName = 'check' | 'close' | 'alarm' | 'error' | 'add' | 'schedule';
+export function Icon({
+  name,
+  size = dimensions.iconDefault,
+  color,
+}: {
+  name: IconName;
+  size?: number;
+  color: ColorValue;
+}) {
+  return <SymbolView name={{ android: name, web: name }} size={size} tintColor={color} />;
+}

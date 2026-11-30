@@ -56,6 +56,22 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 
 **ESLint y Prettier**: ESLint revisa errores y malas prácticas en el código. Prettier lo formatea siempre igual (comillas, espacios, saltos de línea). Integrados, `npm run lint` marca también el formato incorrecto.
 
+**Tokens de diseño**: los valores básicos del diseño (colores, tamaños de letra, espacios, radios, duraciones de animación) guardados en un solo archivo, `src/ui/theme/tokens.ts`. Ningún componente escribe un color o un tamaño "a mano": todos leen el token. Así, cambiar un color se hace en un solo lugar y el modo claro y el oscuro son dos juegos del mismo token.
+
+**Tema (claro y oscuro)**: el juego de tokens que se usa según el ajuste del celular. `ThemeProvider` decide cuál aplica y `useTheme()` lo entrega a cada componente.
+
+**Vidrio borroso (BlurView y BlurTargetView)**: `BlurView` de `expo-blur` dibuja un panel que desenfoca lo que hay detrás. En Android solo funciona si el contenido de atrás está dentro de un `BlurTargetView` y se le pasa su referencia; con `blurMethod="dimezisBlurViewSdk31Plus"` usa la API eficiente de Android 12 o superior y en celulares más viejos queda como panel semitransparente. Como el desenfoque gasta batería, solo se usa en lo que flota sobre contenido que se mueve (hojas y barras). Las fichas usan vidrio "pintado": color translúcido y borde, que sobre un fondo liso se ve igual.
+
+**Reanimated**: librería de animaciones que corre en el hilo de la interfaz, no en el de JavaScript, para que las animaciones no se traben aunque la app esté ocupada. Usa "valores compartidos" (`useSharedValue`) y funciones como `withSpring` (resorte) y `withTiming` (duración fija).
+
+**Gesture Handler v3**: librería para gestos (arrastrar, deslizar). La versión 3 usa hooks como `usePanGesture` con `GestureDetector`; la API anterior quedó marcada como "Legacy".
+
+**Háptica**: la vibración corta que confirma un toque. En Android se usa `performAndroidHapticsAsync`, que se siente como la del iPhone y no necesita el permiso de vibración.
+
+**Material Symbols**: los íconos oficiales de Android. Se usan con `SymbolView` de `expo-symbols`.
+
+**Reducir movimiento**: ajuste de accesibilidad del celular. Si está activo, Faro no hace escalas, deslizamientos ni parpadeos: solo cambios de color o fundidos.
+
 **Git hook (`commit-msg`)**: un script que git ejecuta antes de aceptar un commit. El nuestro rechaza mensajes con firmas o atribuciones. Vive en `.git/hooks/`, que no se sube al repositorio, así que hay que reinstalarlo si se clona el proyecto en otro lado.
 
 ## Decisiones
@@ -72,6 +88,11 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 | 2026-11-29 | La lógica de repeticiones pasa a la Fase 3 | Los avisos de una tarea repetida dependen de calcular sus próximas fechas | Dejarla en la Fase 4 |
 | 2026-11-29 | Un solo programador nativo para todos los avisos (por confirmar en la Fase 3) | Un solo sistema con hora exacta es más fácil de verificar ("nunca suena una tarea cancelada") | expo-notifications para avisos normales y nativo solo para el modo alarma |
 | 2026-11-29 | Jest se configura cuando aparezca la primera lógica pura | No hay nada que probar todavía | Configurarlo vacío desde la Fase 0 |
+| 2026-11-30 | Dirección visual "Turnos tras cristal ahumado": oscuro primero, vidrio translúcido, LED rojo para lo que sigue | Elegida por el usuario tras tres tandas; pidió algo oscuro, con partes transparentes y mejores animaciones | Chiva pintada, letreros de plaza, tablero de salidas, Faro de noche y otras |
+| 2026-11-30 | Letras: Geist (interfaz), Geist Mono (horas y códigos), Doto (solo el LED) | Geist es limpia y legible; Doto imita una matriz de puntos LED | Roboto de serie (genérico) |
+| 2026-11-30 | Rojo LED reservado para lo que sigue, la acción principal y el modo alarma | Si todo es rojo, nada parece urgente | Rojo como color general |
+| 2026-11-30 | Hoja inferior propia (Reanimated + Gesture Handler) en vez de la hoja nativa de Expo Router | La nativa no permite el vidrio borroso ni controlar la animación | `presentation: 'formSheet'`, `@expo/ui` ModalBottomSheet |
+| 2026-11-30 | Revisión visual con el Chromium de Playwright | El computador no tiene Chrome ni Edge | Instalar Chrome |
 
 ## Errores y aprendizajes
 

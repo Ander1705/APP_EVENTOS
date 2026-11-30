@@ -1,0 +1,58 @@
+import {
+  createContext,
+  useRef,
+  type PropsWithChildren,
+  type ReactNode,
+  type RefObject,
+  type ComponentRef,
+} from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { BlurTargetView } from 'expo-blur';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { useTheme } from '../theme/ThemeProvider';
+import { dimensions, space } from '../theme/tokens';
+
+export const BlurTargetContext = createContext<RefObject<ComponentRef<typeof View> | null> | null>(
+  null,
+);
+export function Screen({
+  children,
+  scroll = false,
+  overlay,
+}: PropsWithChildren<{ scroll?: boolean; overlay?: ReactNode }>) {
+  const { colors, scheme } = useTheme();
+  const target = useRef<ComponentRef<typeof View>>(null);
+  return (
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+      <BlurTargetContext.Provider value={target}>
+        <BlurTargetView ref={target} style={styles.root}>
+          <View
+            pointerEvents="none"
+            style={[styles.glow, { backgroundImage: colors.bgGlow } as object]}
+          />
+          <SafeAreaView edges={['top']} style={styles.root}>
+            {scroll ? (
+              <ScrollView
+                contentContainerStyle={[
+                  styles.content,
+                  { padding: space.md, paddingBottom: dimensions.scrollBottom },
+                ]}>
+                {children}
+              </ScrollView>
+            ) : (
+              <View style={styles.content}>{children}</View>
+            )}
+          </SafeAreaView>
+        </BlurTargetView>
+        {overlay}
+      </BlurTargetContext.Provider>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+    </View>
+  );
+}
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  glow: { ...StyleSheet.absoluteFill },
+  content: { flex: 1 },
+});
