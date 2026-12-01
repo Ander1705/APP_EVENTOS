@@ -157,26 +157,28 @@ export default function EnsureAlarmsScreen() {
                       }
                     />
                   </View>
-                  <View style={{ flex: 1, gap: space.xxs }}>
+                  <View style={styles.itemContent}>
                     <FaroText variant="headline">{info.title}</FaroText>
                     <FaroText variant="footnote" tone="secondary">
                       {item.ok ? okText : info.issue}
                     </FaroText>
+                    <View style={styles.actions}>
+                      {!item.ok && info.action ? (
+                        <Button variant="ghost" label={info.action} onPress={info.run} />
+                      ) : null}
+                      {item.id === 'autostart' && !item.ok ? (
+                        <Button
+                          variant="ghost"
+                          label="Ya lo activé"
+                          onPress={() =>
+                            void updatePreferences(db, {
+                              manualChecks: { ...preferences.manualChecks, autostart: true },
+                            })
+                          }
+                        />
+                      ) : null}
+                    </View>
                   </View>
-                  {!item.ok && info.action ? (
-                    <Button variant="ghost" label={info.action} onPress={info.run} />
-                  ) : null}
-                  {item.id === 'autostart' && !item.ok ? (
-                    <Button
-                      variant="ghost"
-                      label="Ya lo activé"
-                      onPress={() =>
-                        void updatePreferences(db, {
-                          manualChecks: { ...preferences.manualChecks, autostart: true },
-                        })
-                      }
-                    />
-                  ) : null}
                 </GlassPanel>
               );
             })}
@@ -208,7 +210,14 @@ export default function EnsureAlarmsScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: space.lg },
   section: { gap: space.sm, marginTop: space.lg },
-  item: { padding: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  item: { padding: space.md, flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  itemContent: { flex: 1, minWidth: 0, gap: space.xxs },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: space.xs,
+  },
   status: {
     width: 36,
     height: 36,

@@ -89,7 +89,7 @@ export default function SettingsScreen() {
       </FaroText>
       <Pressable accessibilityRole="button" onPress={() => router.push('/asegura')}>
         <GlassPanel style={styles.health}>
-          <View style={{ flex: 1 }}>
+          <View style={styles.healthText}>
             <FaroText variant="headline">Asegura tus alarmas</FaroText>
             <FaroText variant="footnote" tone="secondary">
               Que tu celular no las detenga
@@ -97,10 +97,15 @@ export default function SettingsScreen() {
           </View>
           <FaroText
             variant="label"
-            style={{ color: state.health?.pending ? colors.danger : colors.success }}>
+            style={[
+              styles.healthStatus,
+              { color: state.health?.pending ? colors.danger : colors.success },
+            ]}>
             {state.health?.pending ? `${state.health.pending} pendientes` : 'Todo listo'}
           </FaroText>
-          <Icon name="chevron_right" color={colors.textSecondary} />
+          <View style={styles.trailing}>
+            <Icon name="chevron_right" color={colors.textSecondary} />
+          </View>
         </GlassPanel>
       </Pressable>
       <Section title="Avisos">
@@ -209,23 +214,29 @@ export default function SettingsScreen() {
       </Section>
       <Section title="Disciplina">
         <View style={styles.goal}>
-          <View style={{ flex: 1 }}>
+          <View style={styles.goalText}>
             <FaroText variant="headline">Meta diaria</FaroText>
             <FaroText variant="footnote" tone="secondary">
               Tareas hechas para cumplir el día
             </FaroText>
           </View>
-          <IconButton
-            icon="remove"
-            accessibilityLabel="Bajar meta"
-            onPress={() => update('discipline', { goal: Math.max(1, p.discipline.goal - 1) })}
-          />
-          <FaroText variant="mono">{p.discipline.goal}</FaroText>
-          <IconButton
-            icon="add"
-            accessibilityLabel="Subir meta"
-            onPress={() => update('discipline', { goal: Math.min(10, p.discipline.goal + 1) })}
-          />
+          <View style={styles.trailing}>
+            <IconButton
+              icon="remove"
+              accessibilityLabel="Bajar meta"
+              onPress={() => update('discipline', { goal: Math.max(1, p.discipline.goal - 1) })}
+            />
+          </View>
+          <FaroText variant="mono" style={styles.trailing}>
+            {p.discipline.goal}
+          </FaroText>
+          <View style={styles.trailing}>
+            <IconButton
+              icon="add"
+              accessibilityLabel="Subir meta"
+              onPress={() => update('discipline', { goal: Math.min(10, p.discipline.goal + 1) })}
+            />
+          </View>
         </View>
         <FaroText variant="footnote" tone="secondary">
           Y al menos el {p.discipline.percent}% de lo que planeaste ese día.
@@ -263,5 +274,9 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: 1, paddingTop: space.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   health: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
+  healthText: { flex: 1, minWidth: 0 },
+  healthStatus: { flexShrink: 0 },
+  goalText: { flex: 1, minWidth: 0 },
+  trailing: { flexShrink: 0 },
   goal: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });
