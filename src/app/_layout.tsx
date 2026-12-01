@@ -41,9 +41,11 @@ function AppTheme() {
   const db = useSQLiteContext();
   const themeMode = useSettingsStore((state) => state.themeMode);
   const load = useSettingsStore((state) => state.load);
+  const loadPreferences = useSettingsStore((state) => state.loadPreferences);
   useEffect(() => {
     void load(db);
-  }, [db, load]);
+    void loadPreferences(db);
+  }, [db, load, loadPreferences]);
   return (
     <ThemeProvider mode={themeMode}>
       <ReminderBridge />
@@ -56,6 +58,7 @@ function ReminderBridge() {
   const db = useSQLiteContext();
   const loadNotificationPermission = useSettingsStore((state) => state.loadNotificationPermission);
   const response = useLastNotificationResponse();
+  const refreshHealth = useSettingsStore((state) => state.refreshHealth);
   useEffect(() => {
     const applyActionsAndRefresh = async () => {
       const count = await applyNativeAlarmActions(db);
@@ -67,6 +70,7 @@ function ReminderBridge() {
       await requestReminderSync(db, true);
       void registerDailyRefresh();
       await loadNotificationPermission();
+      await refreshHealth();
       await useTasksStore.getState().refresh(db);
     })();
     const actionsSubscription = TaskAlarms.addActionsListener(() => {
@@ -78,6 +82,7 @@ function ReminderBridge() {
           await applyActionsAndRefresh();
           await requestReminderSync(db);
           await loadNotificationPermission();
+          await refreshHealth();
         })();
       }
     });
@@ -85,7 +90,7 @@ function ReminderBridge() {
       subscription.remove();
       actionsSubscription.remove();
     };
-  }, [db, loadNotificationPermission]);
+  }, [db, loadNotificationPermission, refreshHealth]);
   useEffect(() => {
     if (!response) return;
     void (async () => {

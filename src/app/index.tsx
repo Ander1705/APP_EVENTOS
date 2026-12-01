@@ -45,11 +45,10 @@ import { useTheme } from '../ui/theme/ThemeProvider';
 import { motion, space } from '../ui/theme/tokens';
 import { SwitchRow } from '../ui/components/SwitchRow';
 import { summarizeOffsets, formatOffset } from '../domain/scheduling/describe';
-import { DEFAULT_REMINDER_OFFSETS } from '../domain/scheduling/reminders';
 import { GlassPanel } from '../ui/components/GlassPanel';
 import { Icon } from '../ui/components/Icon';
 
-type Sheet = 'new' | 'postpone' | 'settings' | null;
+type Sheet = 'new' | 'postpone' | null;
 
 export default function HomeScreen() {
   const db = useSQLiteContext();
@@ -78,14 +77,14 @@ export default function HomeScreen() {
     errorMessage,
     clearError,
   } = useTasksStore();
-  const { themeMode, setThemeMode, notificationPermission, askNotificationPermission } =
+  const { notificationPermission, askNotificationPermission, preferences, health } =
     useSettingsStore();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [title, setTitle] = useState('');
   const [selectedDay, setSelectedDay] = useState<'today' | 'tomorrow'>('today');
   const [selectedTime, setSelectedTime] = useState<LocalTime | null>(null);
   const [alarmMode, setAlarmMode] = useState(false);
-  const [reminderOffsets, setReminderOffsets] = useState<number[]>(DEFAULT_REMINDER_OFFSETS);
+  const [reminderOffsets, setReminderOffsets] = useState<number[]>(preferences.defaultOffsets);
   const [showReminderOptions, setShowReminderOptions] = useState(false);
   const [formError, setFormError] = useState<string>();
   const [showFinished, setShowFinished] = useState(false);
@@ -113,7 +112,7 @@ export default function HomeScreen() {
     setSelectedDay('today');
     setSelectedTime(null);
     setAlarmMode(false);
-    setReminderOffsets(DEFAULT_REMINDER_OFFSETS);
+    setReminderOffsets(preferences.defaultOffsets);
     setShowReminderOptions(false);
     setSelectedDate(null);
     setFormError(undefined);
@@ -162,11 +161,6 @@ export default function HomeScreen() {
     selectedDay === 'tomorrow'
       ? TOMORROW_SUGGESTED_TIMES
       : suggestTimes(nowMinutes);
-  const themeOptions = [
-    ['system', 'Sistema'],
-    ['light', 'Claro'],
-    ['dark', 'Oscuro'],
-  ] as const;
 
   return (
     <Screen
@@ -193,7 +187,7 @@ export default function HomeScreen() {
           <BottomSheet
             visible={sheet !== null}
             onClose={() => setSheet(null)}
-            title={sheet === 'new' ? 'Nueva tarea' : sheet === 'postpone' ? 'Posponer' : 'Ajustes'}>
+            title={sheet === 'new' ? 'Nueva tarea' : 'Posponer'}>
             {sheet === 'new' ? (
               <>
                 <TextField
@@ -319,21 +313,6 @@ export default function HomeScreen() {
                 />
               </View>
             ) : null}
-            {sheet === 'settings' ? (
-              <>
-                <FaroText variant="headline">Tema</FaroText>
-                <View style={styles.chipRow}>
-                  {themeOptions.map(([mode, label]) => (
-                    <Chip
-                      key={mode}
-                      label={label}
-                      selected={themeMode === mode}
-                      onPress={() => void setThemeMode(db, mode)}
-                    />
-                  ))}
-                </View>
-              </>
-            ) : null}
           </BottomSheet>
           {picker === 'new-date' && today ? (
             <DateTimeDialog
@@ -392,7 +371,7 @@ export default function HomeScreen() {
           <IconButton
             icon="settings"
             accessibilityLabel="Ajustes"
-            onPress={() => setSheet('settings')}
+            onPress={() => router.push('/ajustes')}
           />
         </View>
         {notificationPermission === 'denied' ||
@@ -417,6 +396,18 @@ export default function HomeScreen() {
               label="Activar"
               onPress={() => void askNotificationPermission()}
             />
+          </GlassPanel>
+        ) : null}
+        {notificationPermission === 'granted' && (health?.pending ?? 0) > 0 ? (
+          <GlassPanel accessibilityRole="summary" style={styles.notificationNotice}>
+            <Icon name="error" color={colors.danger} />
+            <View style={styles.notificationText}>
+              <FaroText variant="headline">Tus alarmas pueden fallar</FaroText>
+              <FaroText variant="footnote" tone="secondary">
+                Revisa {health!.pending} {health!.pending === 1 ? 'ajuste' : 'ajustes'}.
+              </FaroText>
+            </View>
+            <Button variant="ghost" label="Revisar" onPress={() => router.push('/asegura')} />
           </GlassPanel>
         ) : null}
         {load.count > 0 ? (

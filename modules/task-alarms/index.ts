@@ -23,6 +23,12 @@ type NativeTaskAlarms = EventEmitter<{ onActionsAvailable: () => void }> & {
   consumeActions(): NativeAlarmAction[];
   canUseFullScreenIntent(): boolean;
   openFullScreenIntentSettings(): void;
+  isIgnoringBatteryOptimizations(): boolean;
+  requestIgnoreBatteryOptimizations(): void;
+  isXiaomi(): boolean;
+  openAutostartSettings(): void;
+  getAlarmVolume(): { current: number; max: number };
+  raiseAlarmVolume(): void;
 };
 
 const nativeModule = requireOptionalNativeModule<NativeTaskAlarms>('TaskAlarms');
@@ -36,6 +42,14 @@ export const TaskAlarms = {
   consumeActions: (): NativeAlarmAction[] => nativeModule?.consumeActions() ?? [],
   canUseFullScreenIntent: (): boolean => nativeModule?.canUseFullScreenIntent() ?? true,
   openFullScreenIntentSettings: (): void => nativeModule?.openFullScreenIntentSettings(),
+  isIgnoringBatteryOptimizations: (): boolean =>
+    nativeModule?.isIgnoringBatteryOptimizations() ?? true,
+  requestIgnoreBatteryOptimizations: (): void => nativeModule?.requestIgnoreBatteryOptimizations(),
+  isXiaomi: (): boolean => nativeModule?.isXiaomi() ?? false,
+  openAutostartSettings: (): void => nativeModule?.openAutostartSettings(),
+  getAlarmVolume: (): { current: number; max: number } =>
+    nativeModule?.getAlarmVolume() ?? { current: 1, max: 1 },
+  raiseAlarmVolume: (): void => nativeModule?.raiseAlarmVolume(),
   addActionsListener: (listener: () => void): { remove(): void } =>
     emitter?.addListener('onActionsAvailable', listener) ?? { remove() {} },
 };

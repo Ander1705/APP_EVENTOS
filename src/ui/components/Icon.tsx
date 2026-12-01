@@ -13,7 +13,10 @@ export type IconName =
   | 'expand_less'
   | 'arrow_back'
   | 'more_vert'
-  | 'notifications_off';
+  | 'notifications_off'
+  | 'remove'
+  | 'help'
+  | 'chevron_right';
 export function Icon({
   name,
   size = dimensions.iconDefault,
