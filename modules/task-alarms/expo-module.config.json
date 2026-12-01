@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["com.ander1705.faro.taskalarms.TaskAlarmsModule"]
+  }
+}

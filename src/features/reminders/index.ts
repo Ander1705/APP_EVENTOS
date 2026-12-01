@@ -7,6 +7,17 @@ import {
 } from '../../services/notifications';
 import type { NotificationResponse } from '../../services/notifications';
 import { handleNotificationAction, resyncAll, runExclusive, syncReminders } from './scheduler';
+import { TaskAlarms } from '../../../modules/task-alarms';
+
+export async function applyNativeAlarmActions(db: Db): Promise<number> {
+  const actions = TaskAlarms.consumeActions();
+  for (const action of actions) {
+    await runExclusive(() =>
+      handleNotificationAction(db, notifier, action.action, action.taskId, Date.now(), action.at),
+    );
+  }
+  return actions.length;
+}
 
 export function requestReminderSync(db: Db, hard = false): Promise<void> {
   return runExclusive(async () => {

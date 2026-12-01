@@ -50,6 +50,7 @@ import {
 } from '../../domain/scheduling/describe';
 import { localToInstant } from '../../domain/scheduling/time';
 import { useTheme } from '../../ui/theme/ThemeProvider';
+import { canUseFullScreenIntent, openFullScreenIntentSettings } from '../../services/notifications';
 import {
   category as categoryTokens,
   dimensions,
@@ -104,6 +105,7 @@ export default function TaskDetailScreen() {
   const [colorKey, setColorKey] = useState<CategoryColorKey>('trabajo');
   const [saving, setSaving] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [fullScreenAllowed, setFullScreenAllowed] = useState(true);
   const errorMessage = useTasksStore((state) => state.errorMessage);
   const clearError = useTasksStore((state) => state.clearError);
   const reportError = useTasksStore((state) => state.reportError);
@@ -112,6 +114,7 @@ export default function TaskDetailScreen() {
     try {
       const next = await getTask(db, id);
       setNow(Date.now());
+      setFullScreenAllowed(canUseFullScreenIntent());
       setTask(next);
       if (next) {
         setTitle(next.title);
@@ -628,6 +631,14 @@ export default function TaskDetailScreen() {
                   void savePatch({ alarmMode }).then(() => setTask({ ...task, alarmMode }));
                 }}
               />
+              {task.alarmMode && !fullScreenAllowed ? (
+                <>
+                  <FaroText variant="footnote" tone="secondary">
+                    Para que la alarma ocupe toda la pantalla, Android necesita un permiso.
+                  </FaroText>
+                  <Button variant="ghost" label="Permitir" onPress={openFullScreenIntentSettings} />
+                </>
+              ) : null}
               <PlanPanel items={planned} />
             </View>
           ) : null}

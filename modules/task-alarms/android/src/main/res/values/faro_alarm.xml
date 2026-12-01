@@ -1,0 +1,13 @@
+<resources>
+  <!-- Copia de src/ui/theme/tokens.ts (no se puede importar desde Kotlin) -->
+  <color name="faro_alarm_bg">#050506</color>
+  <color name="faro_alarm_red">#FF3B2F</color>
+  <color name="faro_alarm_red_soft">#FF6B60</color>
+  <color name="faro_alarm_text">#F4F4F6</color>
+  <color name="faro_alarm_muted">#A6A6B0</color>
+  <style name="FaroAlarmTheme" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/faro_alarm_bg</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@color/faro_alarm_bg</item>
+  </style>
+</resources>

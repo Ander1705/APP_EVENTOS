@@ -1,4 +1,4 @@
-import { addDays, DEFAULT_TIMEZONE, toLocalParts } from '../../domain/day';
+import { addDays, DEFAULT_TIMEZONE, formatTime12, toLocalParts } from '../../domain/day';
 import { notificationContent } from '../../domain/scheduling/describe';
 import { diffSchedule, notificationKey } from '../../domain/scheduling/diff';
 import {
@@ -20,6 +20,7 @@ export type ScheduleRequest = {
   id: string;
   title: string;
   body: string;
+  dueLabel: string;
   fireAt: number;
   channelId: 'avisos' | 'alarmas';
   taskId: string;
@@ -73,8 +74,12 @@ export async function syncReminders(
       await notifier.schedule({
         id,
         ...content,
+        dueLabel: formatTime12(task.time ?? settings.allDayTime),
         fireAt: item.fireAt,
-        channelId: item.kind === 'alarma' ? 'alarmas' : 'avisos',
+        channelId:
+          item.kind === 'alarma' || (item.kind === 'pospuesto' && task.alarmMode)
+            ? 'alarmas'
+            : 'avisos',
         taskId: item.taskId,
         kind: item.kind,
       });
@@ -118,11 +123,12 @@ export async function handleNotificationAction(
   action: 'hecho' | 'posponer',
   taskId: string,
   now: number,
+  actionAt = now,
 ): Promise<void> {
   const task = await getTask(db, taskId);
   if (task?.status === 'pendiente') {
-    if (action === 'hecho') await completeTask(db, taskId, now);
-    else await snoozeTask(db, taskId, now + SNOOZE_MINUTES * 60000, now);
+    if (action === 'hecho') await completeTask(db, taskId, actionAt);
+    else await snoozeTask(db, taskId, actionAt + SNOOZE_MINUTES * 60000, now);
   }
   await syncReminders(db, notifier, now);
 }

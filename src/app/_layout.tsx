@@ -15,9 +15,14 @@ import { DATABASE_NAME, migrate } from '../data/database';
 import { useSettingsStore } from '../features/settings/store';
 import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { requestReminderSync, respondToNotification } from '../features/reminders';
+import {
+  applyNativeAlarmActions,
+  requestReminderSync,
+  respondToNotification,
+} from '../features/reminders';
 import { setupNotifications } from '../services/notifications';
 import { useTasksStore } from '../features/tasks/store';
+import { TaskAlarms } from '../../modules/task-alarms';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -50,18 +55,33 @@ function ReminderBridge() {
   const loadNotificationPermission = useSettingsStore((state) => state.loadNotificationPermission);
   const response = Notifications.useLastNotificationResponse();
   useEffect(() => {
+    const applyActionsAndRefresh = async () => {
+      const count = await applyNativeAlarmActions(db);
+      if (count > 0) await useTasksStore.getState().refresh(db);
+    };
     void (async () => {
+      await applyActionsAndRefresh();
       await setupNotifications();
       await requestReminderSync(db, true);
       await loadNotificationPermission();
+      await useTasksStore.getState().refresh(db);
     })();
+    const actionsSubscription = TaskAlarms.addActionsListener(() => {
+      void applyActionsAndRefresh();
+    });
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        void requestReminderSync(db);
-        void loadNotificationPermission();
+        void (async () => {
+          await applyActionsAndRefresh();
+          await requestReminderSync(db);
+          await loadNotificationPermission();
+        })();
       }
     });
-    return () => subscription.remove();
+    return () => {
+      subscription.remove();
+      actionsSubscription.remove();
+    };
   }, [db, loadNotificationPermission]);
   useEffect(() => {
     if (!response) return;

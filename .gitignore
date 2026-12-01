@@ -45,3 +45,7 @@ example
 
 # capturas temporales de las revisiones visuales
 .playwright-cli/
+
+# Compilación de los módulos nativos locales
+modules/*/android/build/
+modules/*/android/.cxx/

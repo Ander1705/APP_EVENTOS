@@ -94,6 +94,18 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 
 **setExactAndAllowWhileIdle y setAlarmClock**: dos formas de pedirle a Android que despierte la app a una hora exacta. La primera es la normal para avisos; algunos fabricantes la retrasan unos minutos para ahorrar batería. La segunda es la del despertador: nunca se retrasa, pero muestra el ícono de alarma en la barra de estado. Faro usa la segunda solo para el modo alarma.
 
+**Módulo nativo local**: código en Kotlin que vive dentro del proyecto (`modules/task-alarms`) y que JavaScript llama como si fuera una librería. Expo lo enlaza solo al compilar. Se usa cuando algo no existe en las librerías, como la pantalla de alarma.
+
+**Activity**: una pantalla nativa de Android. La pantalla de alarma de Faro es una Activity propia hecha en Kotlin, no en React Native, para que aparezca al instante aunque la app esté cerrada.
+
+**Intención de pantalla completa (full-screen intent)**: una notificación que, con el celular bloqueado, enciende la pantalla y abre una Activity encima del bloqueo, como una llamada entrante o un despertador. Si el usuario está usando el celular, Android muestra en cambio un aviso arriba. Desde Android 14 requiere un permiso que se comprueba con `canUseFullScreenIntent()`.
+
+**FLAG_INSISTENT**: marca de una notificación que hace que su sonido se repita hasta que el usuario la toque o se cancele. Faro la usa para que la alarma suene sin parar sin necesitar un servicio en primer plano.
+
+**BroadcastReceiver**: código nativo que Android despierta cuando pasa algo: llegó la hora de una alarma, se tocó un botón de la notificación o se encendió el celular.
+
+**SharedPreferences**: almacenamiento pequeño de clave y valor del lado nativo. El módulo guarda ahí las alarmas programadas (para volver a ponerlas al reiniciar) y los toques de "Hecho" o "Posponer" hechos con la app cerrada, que Faro aplica después a la base de datos.
+
 **zIndex**: orden de apilamiento. Entre dos elementos que se superponen, el de `zIndex` mayor queda encima y recibe los toques.
 
 **Relleno de datos (backfill)**: parte de una migración que llena la tabla nueva con datos para lo que ya existía. En la migración 3, cada tarea pendiente recibe los avisos por defecto (1 día, 1 h y 10 min).
@@ -175,6 +187,10 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 | 2026-11-30 | "Posponer 10 min" de la notificación pospone el aviso, no la tarea | Si el aviso es "1 día antes", mover la tarea 10 minutos no tendría sentido; el aviso vuelve en 10 minutos y la tarea sigue a su hora | Mover la tarea 10 minutos |
 | 2026-11-30 | Lo pospuesto no se mueve por el horario silencioso | El usuario lo pidió explícitamente hace un momento: está despierto | Moverlo al final del horario silencioso |
 | 2026-11-30 | Permiso de notificaciones al guardar la primera tarea con avisos, y aviso en Hoy si falta | Android recomienda pedirlo cuando el usuario entiende para qué es; si lo niega, la app explica qué pasa y cómo activarlo | Pedirlo apenas abre la app |
+| 2026-11-30 | Pantalla de alarma nativa en Kotlin (Activity), no en React Native | Aparece al instante con la app cerrada y no depende de cargar JavaScript, que puede tardar segundos | Una pantalla de React Native abierta desde la notificación |
+| 2026-11-30 | Sonido continuo con `FLAG_INSISTENT` en el canal de alarma, sin servicio en primer plano | Es lo más simple que cumple: el sonido se repite hasta tocar la alarma. Un servicio en primer plano exige un tipo de servicio y permisos extra en Android 14+ | Servicio en primer plano que reproduce el tono |
+| 2026-11-30 | Los toques en la alarma con la app cerrada se guardan en una cola nativa y Faro los aplica al abrirse; "Posponer" reprograma la alarma de inmediato en el lado nativo | La alarma pospuesta suena aunque Faro nunca se abra; la base de datos se pone al día después | Abrir JavaScript en segundo plano en cada toque |
+| 2026-11-30 | Botones grandes "Hecho" y "Posponer 10 min" en la pantalla de alarma (aprobado por el usuario) | Son más claros y accesibles que deslizar | Deslizar para apagar, como el reloj del celular |
 | 2026-11-30 | Avisos por defecto 1 día, 1 h y 10 min, ya puestos en la captura rápida | Crear una tarea sigue siendo rápido y nadie se queda sin aviso por olvido; "Cambiar" los ajusta ahí mismo | Preguntar los avisos en cada tarea |
 
 ## Errores y aprendizajes
@@ -192,4 +208,6 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 - El cálculo de avisos de la 3.1 tenía dos errores que las pruebas no veían, porque todas usaban un "ahora" anterior a los avisos: la insistencia desaparecía al recalcular después del último aviso, y un aviso movido por el horario silencioso se perdía si se recalculaba después de su hora original. Se encontraron al diseñar el programador, que recalcula cada vez que se abre la app. Lección: probar también con "ahora" en medio de la secuencia, no solo antes.
 - La lista de pruebas decía que con la app cerrada a la fuerza el aviso suena igual. Desde Android 15 no es así: forzar la detención borra las alarmas hasta que la app se vuelva a abrir. Se corrigió la lista y Faro reprograma todo al abrir.
 - Algunas tildes quedaron dañadas en el código ("despu?s", "forÃ¡nea") y otras escritas como códigos (`é` en vez de "é"). Causa: la herramienta que editaba los archivos en Windows no siempre escribía en UTF-8. Las pruebas pasaban porque los daños estaban en nombres de pruebas y comentarios, y porque `'é'` y `'é'` son el mismo texto para JavaScript. Se repararon con un script y ahora se revisa en cada paso que no queden. Lección: que las pruebas pasen no garantiza que el código se pueda leer; también hay que mirarlo.
+- En la primera prueba del modo alarma solo hubo una vibración corta y un aviso. No era un error del código sino del alcance: en el paso 3.3 el modo alarma todavía era una notificación normal. La alarma que suena sin parar y ocupa la pantalla es el paso 3.4. Lección: decirle al usuario de antemano qué parte de una función ya está y cuál falta, para que la prueba mida lo correcto.
+- La herramienta oficial `create-expo-module --local` se quedó colgada en Windows al generar los archivos. El esqueleto de un módulo local son pocos archivos (`expo-module.config.json` y `android/build.gradle`), así que se escribieron a mano copiando el formato de un módulo oficial del SDK 58 (expo-intent-launcher).
 - `.gitattributes` fija los finales de línea en LF. Sin él, git en Windows convierte los archivos a CRLF al sacarlos del repositorio y Prettier marca cada línea como error.

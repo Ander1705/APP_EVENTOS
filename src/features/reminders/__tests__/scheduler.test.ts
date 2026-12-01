@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { describe, expect, it } from '@jest/globals';
-import { createTask, completeTask, getTask } from '../../../data/tasks';
+import { createTask, completeTask, getTask, snoozeTask } from '../../../data/tasks';
 import { migrate } from '../../../data/database';
 import { createSqlJsDb } from '../../../data/__tests__/sqljsDb';
 import { localToInstant } from '../../../domain/scheduling/time';
@@ -60,6 +60,7 @@ describe('programador de avisos', () => {
         id: `t1|aviso|${B('2026-12-04', '14:00')}`,
         title: 'Pagar el arriendo',
         body: 'Hoy a las 3:00 p. m. · en 1 h',
+        dueLabel: '3:00 p. m.',
         fireAt: B('2026-12-04', '14:00'),
         channelId: 'avisos',
         taskId: 't1',
@@ -69,6 +70,7 @@ describe('programador de avisos', () => {
         id: `t1|insistente|${B('2026-12-04', '15:00')}`,
         title: 'Pagar el arriendo',
         body: 'Es ahora · 3:00 p. m.',
+        dueLabel: '3:00 p. m.',
         fireAt: B('2026-12-04', '15:00'),
         channelId: 'avisos',
         taskId: 't1',
@@ -78,6 +80,7 @@ describe('programador de avisos', () => {
         id: `t1|insistente|${B('2026-12-04', time)}`,
         title: 'Pagar el arriendo',
         body: 'Sigue pendiente · era a las 3:00 p. m.',
+        dueLabel: '3:00 p. m.',
         fireAt: B('2026-12-04', time),
         channelId: 'avisos' as const,
         taskId: 't1',
@@ -144,5 +147,52 @@ describe('programador de avisos', () => {
     await handleNotificationAction(db, n.notifier, 'hecho', 't1', B('2026-12-04', '15:14'));
     await handleNotificationAction(db, n.notifier, 'hecho', 'no-existe', B('2026-12-04', '15:15'));
     expect((await getTask(db, 't1'))?.status).toBe('hecha');
+  });
+
+  it('envía los pospuestos de tareas en modo alarma al módulo nativo', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    await createTask(
+      db,
+      {
+        title: 'Tomar el bus',
+        date: '2026-12-04',
+        time: '18:00',
+        alarmMode: true,
+        reminderOffsets: [10],
+      },
+      1,
+      () => 't2',
+    );
+    const n = fakeNotifier();
+    await snoozeTask(db, 't2', B('2026-12-04', '18:12'), 1);
+    await syncReminders(db, n.notifier, B('2026-12-04', '18:02'));
+    expect(n.scheduled).toContainEqual(
+      expect.objectContaining({
+        id: `t2|pospuesto|${B('2026-12-04', '18:12')}`,
+        channelId: 'alarmas',
+        body: 'Sigue pendiente · era a las 6:00 p. m.',
+        dueLabel: '6:00 p. m.',
+      }),
+    );
+  });
+
+  it('calcula el pospuesto desde la hora de la acción nativa', async () => {
+    const db = await setup();
+    const n = fakeNotifier();
+    await syncReminders(db, n.notifier, B('2026-12-04', '10:00'));
+    await handleNotificationAction(
+      db,
+      n.notifier,
+      'posponer',
+      't1',
+      B('2026-12-04', '15:05'),
+      B('2026-12-04', '15:02'),
+    );
+    expect((await getTask(db, 't1'))?.snoozedUntil).toBe(B('2026-12-04', '15:12'));
+    expect(n.scheduled.at(-1)).toMatchObject({
+      id: `t1|pospuesto|${B('2026-12-04', '15:12')}`,
+      channelId: 'avisos',
+    });
   });
 });

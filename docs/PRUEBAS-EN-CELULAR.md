@@ -53,6 +53,23 @@ Para probar rápido, crear la tarea para dentro de 5 a 10 minutos y agregarle un
 - [ ] Puntualidad: con la pantalla apagada más de 10 minutos, anotar con cuántos segundos de retraso llega cada aviso. Si en este Xiaomi llegan con más de un minuto de retraso, los avisos normales pasan a usar `setAlarmClock` (como el modo alarma).
 - [ ] Reinicio: con un aviso pendiente, reiniciar el celular y no abrir Faro. El aviso llega.
 
+## Fase 3.4: modo alarma
+
+Crear una tarea en modo alarma para dentro de 3 a 5 minutos.
+
+- [ ] Si en el detalle aparece "Android necesita un permiso", tocar "Permitir", activar "Notificaciones de pantalla completa" y volver. El texto desaparece.
+- [ ] Celular bloqueado y con la pantalla apagada: a la hora, la pantalla se enciende sola y aparece la alarma encima del bloqueo, con la hora en LED rojo, el nombre de la tarea y los botones "Hecho" y "Posponer 10 min".
+- [ ] Suena el tono de alarma del celular sin parar y vibra en ciclos, también con el celular en modo vibración.
+- [ ] "Hecho": la alarma se calla y se cierra. Al abrir Faro, la tarea aparece hecha.
+- [ ] "Posponer 10 min": la alarma se calla y vuelve a sonar 10 minutos después, aunque Faro siga cerrada.
+- [ ] Usando el celular (por ejemplo, en otra app): aparece un aviso arriba con los mismos botones y el tono suena hasta tocar uno.
+- [ ] Sin tocar nada: a los 10 minutos se calla sola y queda una notificación "Alarma perdida".
+- [ ] El botón Atrás no cierra la alarma.
+- [ ] Con "Quitar animaciones" activado en Accesibilidad, el brillo rojo queda quieto.
+- [ ] Con la letra del sistema en tamaño máximo, la hora y los botones se ven completos.
+- [ ] Reinicio: programar una alarma, reiniciar el celular sin abrir Faro. La alarma suena a su hora. (En Xiaomi puede requerir activar "Inicio automático" para Faro; eso lo guía el paso 3.6.)
+- [ ] Mientras hay una alarma programada, se ve el ícono de alarma en la barra de estado.
+
 ## Recordatorios y alarmas (se detalla en la Fase 3)
 
 Cada escenario se prueba con una tarea con aviso a 2 o 3 minutos.

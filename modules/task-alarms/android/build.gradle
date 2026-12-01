@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.ander1705.faro'
+version = '1.0.0'
+
+android {
+  namespace "com.ander1705.faro.taskalarms"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}

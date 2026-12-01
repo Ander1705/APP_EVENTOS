@@ -1,13 +1,9 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import {
-  AndroidAudioContentType,
-  AndroidAudioUsage,
-  AndroidImportance,
-  AndroidNotificationVisibility,
-} from 'expo-notifications';
+import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
 import * as IntentLauncher from 'expo-intent-launcher';
 import type { Notifier } from '../features/reminders/scheduler';
+import { TaskAlarms } from '../../modules/task-alarms';
 export type { NotificationResponse } from 'expo-notifications';
 export const DEFAULT_ACTION_IDENTIFIER = Notifications.DEFAULT_ACTION_IDENTIFIER;
 
@@ -23,6 +19,17 @@ export type NotificationPermission = 'granted' | 'undetermined' | 'denied' | 'bl
 export const notifier: Notifier = {
   schedule: async (request) => {
     if (Platform.OS === 'web' || request.fireAt <= Date.now()) return;
+    if (request.channelId === 'alarmas') {
+      await TaskAlarms.schedule({
+        id: request.id,
+        fireAt: request.fireAt,
+        title: request.title,
+        body: request.body,
+        dueLabel: request.dueLabel,
+        taskId: request.taskId,
+      });
+      return;
+    }
     await Notifications.scheduleNotificationAsync({
       identifier: request.id,
       content: {
@@ -31,23 +38,22 @@ export const notifier: Notifier = {
         data: { taskId: request.taskId, kind: request.kind },
         categoryIdentifier: CATEGORY_ID,
         sound: 'default',
-        priority:
-          request.channelId === 'alarmas'
-            ? Notifications.AndroidNotificationPriority.MAX
-            : Notifications.AndroidNotificationPriority.HIGH,
+        priority: Notifications.AndroidNotificationPriority.HIGH,
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: request.fireAt,
-        channelId: request.channelId,
-        delivery: request.channelId === 'alarmas' ? 'alarmClock' : 'bestEffort',
+        channelId: 'avisos',
+        delivery: 'bestEffort',
       },
     });
   },
   cancel: async (id) => {
+    await TaskAlarms.cancel(id);
     if (Platform.OS !== 'web') await Notifications.cancelScheduledNotificationAsync(id);
   },
   cancelAll: async () => {
+    await TaskAlarms.cancelAll();
     if (Platform.OS !== 'web') await Notifications.cancelAllScheduledNotificationsAsync();
   },
 };
@@ -70,19 +76,8 @@ export async function setupNotifications(): Promise<void> {
     vibrationPattern: [0, 250, 200, 250],
     lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
   });
-  // Android no deja cambiar sonido ni vibración de un canal ya creado; para cambiarlos hay que crear un canal con otro id.
-  await Notifications.setNotificationChannelAsync('alarmas', {
-    name: 'Modo alarma',
-    description: 'Para las tareas que no se te pueden pasar',
-    importance: AndroidImportance.MAX,
-    bypassDnd: true,
-    vibrationPattern: [0, 600, 300, 600, 300, 600],
-    lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
-    audioAttributes: {
-      usage: AndroidAudioUsage.ALARM,
-      contentType: AndroidAudioContentType.SONIFICATION,
-    },
-  });
+  // El canal del paso 3.3 ahora lo maneja el módulo nativo.
+  await Notifications.deleteNotificationChannelAsync('alarmas');
   await Notifications.setNotificationCategoryAsync(CATEGORY_ID, [
     { identifier: ACTIONS.hecho, buttonTitle: 'Hecho', options: { opensAppToForeground: false } },
     {
@@ -97,6 +92,9 @@ export async function setupNotifications(): Promise<void> {
     },
   ]);
 }
+
+export const canUseFullScreenIntent = (): boolean => TaskAlarms.canUseFullScreenIntent();
+export const openFullScreenIntentSettings = (): void => TaskAlarms.openFullScreenIntentSettings();
 
 function permissionFromStatus(
   status: Notifications.NotificationPermissionsStatus,
