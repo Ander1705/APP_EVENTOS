@@ -295,7 +295,10 @@ export default function TaskDetailScreen() {
               {
                 label: 'Restaurar',
                 onPress: () => {
-                  void store.restore(db, task.id).then(load);
+                  void store.restore(db, task.id).then(() => {
+                    store.showNotice('Tarea restaurada');
+                    router.back();
+                  });
                 },
               },
             ]),
@@ -559,7 +562,12 @@ export default function TaskDetailScreen() {
               <Button
                 variant="secondary"
                 label="Restaurar"
-                onPress={() => void store.restore(db, task.id).then(load)}
+                onPress={() =>
+                  void store.restore(db, task.id).then(() => {
+                    store.showNotice('Tarea restaurada');
+                    router.back();
+                  })
+                }
               />
             </GlassPanel>
           ) : null}
