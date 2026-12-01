@@ -268,6 +268,30 @@ export async function listPendingBetween(db: Db, from: LocalDate, to: LocalDate)
   ).map(mapTask);
 }
 
+// shortcut: se lee todo el historial; con miles de tareas conviene una consulta agregada.
+export async function listTasksBetween(db: Db, from: LocalDate, to: LocalDate): Promise<Task[]> {
+  return (
+    await db.getAllAsync<TaskRow>(
+      `${selectTask} WHERE date >= ? AND date <= ? ORDER BY date, time IS NOT NULL, time, created_at`,
+      [from, to],
+    )
+  ).map(mapTask);
+}
+
+export async function listFinished(
+  db: Db,
+  status: 'hecha' | 'cancelada',
+  limit = 300,
+): Promise<Task[]> {
+  const completedAt = status === 'hecha' ? 'completed_at' : 'cancelled_at';
+  return (
+    await db.getAllAsync<TaskRow>(
+      `${selectTask} WHERE status = ? ORDER BY ${completedAt} DESC LIMIT ?`,
+      [status, limit],
+    )
+  ).map(mapTask);
+}
+
 export async function listCompletedBetween(db: Db, from: number, to: number): Promise<Task[]> {
   return (
     await db.getAllAsync<TaskRow>(

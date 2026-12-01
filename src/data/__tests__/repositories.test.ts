@@ -11,9 +11,11 @@ import {
   duplicateTask,
   getTask,
   listCompletedBetween,
+  listFinished,
   listOverdue,
   listPendingBetween,
   listTasksForDate,
+  listTasksBetween,
   restoreTask,
   rescheduleTask,
   snoozeTask,
@@ -330,6 +332,25 @@ describe('repositorios SQLite', () => {
       'A',
       'C',
     ]);
+  });
+
+  test('lista todas las tareas del rango y las terminadas por fecha de cierre', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    for (const [id, date] of [
+      ['a', '2026-12-01'],
+      ['b', '2026-12-01'],
+      ['c', '2026-12-03'],
+      ['d', '2026-12-05'],
+    ] as const)
+      await createTask(db, { title: id, date }, 1, () => id);
+    await completeTask(db, 'a', B('2026-12-01', '10:00'));
+    await cancelTask(db, 'c', B('2026-12-03', '10:00'));
+
+    const between = await listTasksBetween(db, '2026-12-01', '2026-12-03');
+    expect(between.map(({ id }) => id)).toEqual(['a', 'b', 'c']);
+    expect((await listFinished(db, 'hecha')).map(({ id }) => id)).toEqual(['a']);
+    expect((await listFinished(db, 'cancelada')).map(({ id }) => id)).toEqual(['c']);
   });
 
   test('lista las tareas completadas dentro del rango por hora de finalización', async () => {
