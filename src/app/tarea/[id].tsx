@@ -791,6 +791,7 @@ export default function TaskDetailScreen() {
                           <IconButton
                             icon="remove"
                             accessibilityLabel="Menos frecuencia"
+                            disabled={customEvery <= 1}
                             onPress={() => {
                               if (customEvery > 1)
                                 void saveRecurrence({
@@ -806,6 +807,7 @@ export default function TaskDetailScreen() {
                           <IconButton
                             icon="add"
                             accessibilityLabel="Más frecuencia"
+                            disabled={customEvery >= 30}
                             onPress={() => {
                               if (customEvery < 30)
                                 void saveRecurrence({

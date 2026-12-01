@@ -375,11 +375,18 @@ export default function HomeScreen() {
               </FaroText>
             ) : null}
           </View>
-          <IconButton
-            icon="settings"
-            accessibilityLabel="Ajustes"
-            onPress={() => router.push('/ajustes')}
-          />
+          <View style={styles.headerActions}>
+            <IconButton
+              icon="search"
+              accessibilityLabel="Buscar tareas"
+              onPress={() => router.push('/buscar')}
+            />
+            <IconButton
+              icon="settings"
+              accessibilityLabel="Ajustes"
+              onPress={() => router.push('/ajustes')}
+            />
+          </View>
         </View>
         {notificationPermission === 'denied' ||
         notificationPermission === 'blocked' ||
@@ -714,8 +721,14 @@ function formatDuration(minutes: number): string {
 
 const styles = StyleSheet.create({
   content: { flex: 1, gap: space.md, padding: space.md },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  headerText: { gap: space.xxs },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
+  headerText: { flex: 1, minWidth: 0, gap: space.xxs },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 0 },
   notificationNotice: {
     flexDirection: 'row',
     alignItems: 'center',

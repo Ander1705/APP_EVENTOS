@@ -21,7 +21,8 @@ export type IconName =
   | 'today'
   | 'view_week'
   | 'calendar_month'
-  | 'history';
+  | 'history'
+  | 'search';
 export function Icon({
   name,
   size = dimensions.iconDefault,

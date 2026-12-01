@@ -20,6 +20,7 @@ export function TextField({
   submitBehavior,
   returnKeyType,
   inputRef,
+  hideLabel = false,
 }: {
   label: string;
   value: string;
@@ -35,6 +36,7 @@ export function TextField({
   submitBehavior?: TextInputProps['submitBehavior'];
   returnKeyType?: TextInputProps['returnKeyType'];
   inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  hideLabel?: boolean;
 }) {
   const { colors, scheme } = useTheme();
   const [focused, setFocused] = useState(false);
@@ -52,9 +54,11 @@ export function TextField({
   ];
   return (
     <View style={{ gap: space.xs }}>
-      <FaroText variant="callout" tone="secondary">
-        {label}
-      </FaroText>
+      {!hideLabel ? (
+        <FaroText variant="callout" tone="secondary">
+          {label}
+        </FaroText>
+      ) : null}
       <TextInput
         ref={inputRef}
         accessibilityLabel={label}

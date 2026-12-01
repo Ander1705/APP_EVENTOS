@@ -224,6 +224,7 @@ export default function SettingsScreen() {
             <IconButton
               icon="remove"
               accessibilityLabel="Bajar meta"
+              disabled={p.discipline.goal <= 1}
               onPress={() => update('discipline', { goal: Math.max(1, p.discipline.goal - 1) })}
             />
           </View>
@@ -234,6 +235,7 @@ export default function SettingsScreen() {
             <IconButton
               icon="add"
               accessibilityLabel="Subir meta"
+              disabled={p.discipline.goal >= 10}
               onPress={() => update('discipline', { goal: Math.min(10, p.discipline.goal + 1) })}
             />
           </View>
