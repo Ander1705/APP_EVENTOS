@@ -20,7 +20,9 @@ export function LedDisplay({
   actions,
   period,
   off = false,
+  accessibilityLabel,
 }: {
+  accessibilityLabel?: string;
   time: string;
   title?: string;
   meta?: string;
@@ -57,7 +59,9 @@ export function LedDisplay({
       <ThemeProvider mode="dark">
         <View
           accessible
-          accessibilityLabel={title ? `Sigue: ${title}, a las ${time}. ${meta ?? ''}` : time}>
+          accessibilityLabel={
+            accessibilityLabel ?? (title ? `Sigue: ${title}, a las ${time}. ${meta ?? ''}` : time)
+          }>
           <View style={styles.timeRow}>
             <View style={styles.timeWrap}>
               {/\d/.test(time) ? (

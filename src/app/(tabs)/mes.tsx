@@ -172,6 +172,7 @@ export default function MonthScreen() {
         </View>
       </View>
       <LedDisplay
+        accessibilityLabel={`Racha de ${streak.current} ${streak.current === 1 ? 'día' : 'días'}. Mejor racha: ${streak.best}.`}
         time={String(streak.current).padStart(2, '0')}
         title="DÍAS DE RACHA"
         meta={`Mejor racha: ${streak.best} · Meta: ${preferences.discipline.goal} ${preferences.discipline.goal === 1 ? 'tarea' : 'tareas'} y el ${preferences.discipline.percent}% de lo planeado`}

@@ -121,6 +121,7 @@ export default function EnsureAlarmsScreen() {
         </FaroText>
       </View>
       <LedDisplay
+        accessibilityLabel={`${health?.label ?? 'Revisando'}. Revisado ahora mismo en tu celular.`}
         time={health?.pending === 0 ? 'LISTO' : String(health?.pending ?? 0).padStart(2, '0')}
         title={health?.label ?? 'Revisando'}
         meta="Revisado ahora mismo en tu celular"
