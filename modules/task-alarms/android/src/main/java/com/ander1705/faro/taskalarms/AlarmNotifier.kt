@@ -6,14 +6,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 
 // Construye las notificaciones para alarmas activas y perdidas.
 object AlarmNotifier {
-  private const val RINGING = "alarma_sonando"
+  private const val RINGING = "alarma_activa"
+  private const val OLD_RINGING = "alarma_sonando"
   private const val MISSED = "alarma_perdida"
 
   private fun manager(context: Context) =
@@ -23,22 +22,17 @@ object AlarmNotifier {
     if (Build.VERSION.SDK_INT < 26) return
 
     val notificationManager = manager(context)
+    if (notificationManager.getNotificationChannel(OLD_RINGING) != null) {
+      // Android no deja quitarle el sonido a un canal ya creado.
+      notificationManager.deleteNotificationChannel(OLD_RINGING)
+    }
     if (notificationManager.getNotificationChannel(RINGING) == null) {
-      val sound =
-        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-          ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
       val channel =
         NotificationChannel(RINGING, "Alarma sonando", NotificationManager.IMPORTANCE_HIGH).apply {
-          description = "Suena cuando llega la hora de una tarea en modo alarma"
-          setSound(
-            sound,
-            AudioAttributes.Builder()
-              .setUsage(AudioAttributes.USAGE_ALARM)
-              .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-              .build(),
-          )
-          enableVibration(true)
-          vibrationPattern = longArrayOf(0, 800, 400, 800)
+          description = "Muestra la alarma mientras suena; el sonido lo pone Faro"
+          // El canal es silencioso porque el servicio reproduce sonido y vibración.
+          setSound(null, null)
+          enableVibration(false)
           setBypassDnd(true)
           lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
@@ -73,6 +67,13 @@ object AlarmNotifier {
 
   fun showRinging(context: Context, alarm: StoredAlarm) {
     ensureChannels(context)
+    AlarmStore.setRinging(context, alarm)
+    manager(context).notify(alarm.id.hashCode(), buildRinging(context, alarm))
+    AlarmSoundService.start(context, alarm.id)
+  }
+
+  fun buildRinging(context: Context, alarm: StoredAlarm): Notification {
+    ensureChannels(context)
     val screen = activityIntent(context, alarm)
     val done =
       PendingIntent.getBroadcast(
@@ -92,29 +93,28 @@ object AlarmNotifier {
           .putExtra("id", alarm.id),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
-    val notification =
-      NotificationCompat.Builder(context, RINGING)
-        .setSmallIcon(icon(context))
-        .setContentTitle(alarm.title)
-        .setContentText(alarm.body)
-        .setCategory(NotificationCompat.CATEGORY_ALARM)
-        .setPriority(NotificationCompat.PRIORITY_MAX)
-        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-        .setOngoing(true)
-        .setAutoCancel(false)
-        .setFullScreenIntent(screen, true)
-        .setContentIntent(screen)
-        .addAction(0, "Hecho", done)
-        .addAction(0, "Posponer 10 min", snooze)
-        .build()
-    notification.flags = notification.flags or Notification.FLAG_INSISTENT
-    manager(context).notify(alarm.id.hashCode(), notification)
-    AlarmStore.setRinging(context, alarm)
+    return NotificationCompat.Builder(context, RINGING)
+      .setSmallIcon(icon(context))
+      .setContentTitle(alarm.title)
+      .setContentText(alarm.body)
+      .setCategory(NotificationCompat.CATEGORY_ALARM)
+      .setPriority(NotificationCompat.PRIORITY_MAX)
+      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+      .setOngoing(true)
+      .setAutoCancel(false)
+      .setFullScreenIntent(screen, true)
+      .setContentIntent(screen)
+      .addAction(0, "Hecho", done)
+      .addAction(0, "Posponer 10 min", snooze)
+      .build()
   }
 
   fun stopRinging(context: Context, id: String) {
     manager(context).cancel(id.hashCode())
     AlarmStore.removeRinging(context, id)
+    if (AlarmStore.latestRinging(context) == null) {
+      AlarmSoundService.stop(context)
+    }
     AlarmScheduler.cancelTimeout(context, id)
     context.sendBroadcast(
       Intent("com.ander1705.faro.taskalarms.CLOSE")

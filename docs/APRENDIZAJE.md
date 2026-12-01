@@ -106,6 +106,8 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 
 **SharedPreferences**: almacenamiento pequeño de clave y valor del lado nativo. El módulo guarda ahí las alarmas programadas (para volver a ponerlas al reiniciar) y los toques de "Hecho" o "Posponer" hechos con la app cerrada, que Faro aplica después a la base de datos.
 
+**Servicio en primer plano (foreground service)**: código nativo que Android deja correr aunque la app no esté a la vista, a cambio de mostrar una notificación fija mientras dura. Faro lo usa para reproducir el tono de alarma en bucle y vibrar mientras la alarma suena, como hacen las apps de reloj, porque el sonido de un canal de notificación lo puede apagar el sistema (pasó en HyperOS).
+
 **zIndex**: orden de apilamiento. Entre dos elementos que se superponen, el de `zIndex` mayor queda encima y recibe los toques.
 
 **Relleno de datos (backfill)**: parte de una migración que llena la tabla nueva con datos para lo que ya existía. En la migración 3, cada tarea pendiente recibe los avisos por defecto (1 día, 1 h y 10 min).

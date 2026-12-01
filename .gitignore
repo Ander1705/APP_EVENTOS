@@ -49,3 +49,4 @@ example
 # Compilación de los módulos nativos locales
 modules/*/android/build/
 modules/*/android/.cxx/
+modules/*/android/.gradle/

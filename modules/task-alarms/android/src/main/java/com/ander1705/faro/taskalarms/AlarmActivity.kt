@@ -6,14 +6,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.media.AudioAttributes
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.ImageView
@@ -24,7 +20,6 @@ import java.util.Calendar
 class AlarmActivity : Activity() {
   private val handler = Handler(Looper.getMainLooper())
   private var alarm: StoredAlarm? = null
-  private var vibrator: Vibrator? = null
   private var receiverRegistered = false
   private val closeReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -97,24 +92,6 @@ class AlarmActivity : Activity() {
       if (calendar.get(Calendar.AM_PM) == Calendar.AM) "a. m." else "p. m."
   }
 
-  private fun startVibration() {
-    vibrator =
-      if (Build.VERSION.SDK_INT >= 31) {
-        (getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
-      } else {
-        @Suppress("DEPRECATION")
-        (getSystemService(VIBRATOR_SERVICE) as Vibrator)
-      }
-    val pattern = longArrayOf(0, 800, 400, 800, 1200)
-    val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
-    if (Build.VERSION.SDK_INT >= 26) {
-      vibrator?.vibrate(VibrationEffect.createWaveform(pattern, 0), attributes)
-    } else {
-      @Suppress("DEPRECATION")
-      vibrator?.vibrate(pattern, 0)
-    }
-  }
-
   private fun startGlow() {
     val view = findViewById<ImageView>(R.id.alarm_glow)
     if (Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled()) {
@@ -144,7 +121,6 @@ class AlarmActivity : Activity() {
 
   override fun onResume() {
     super.onResume()
-    startVibration()
     updateClock()
     handler.post(clockUpdate)
   }
@@ -152,13 +128,11 @@ class AlarmActivity : Activity() {
   override fun onPause() {
     super.onPause()
     handler.removeCallbacks(clockUpdate)
-    vibrator?.cancel()
   }
 
   override fun onDestroy() {
     handler.removeCallbacksAndMessages(null)
     glowAnimator?.cancel()
-    vibrator?.cancel()
     if (receiverRegistered) unregisterReceiver(closeReceiver)
     super.onDestroy()
   }
