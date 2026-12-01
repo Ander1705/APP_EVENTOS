@@ -292,6 +292,14 @@ export async function listFinished(
   ).map(mapTask);
 }
 
+export async function countFinished(db: Db, status: 'hecha' | 'cancelada'): Promise<number> {
+  const row = await db.getFirstAsync<{ total: number }>(
+    'SELECT count(*) AS total FROM tasks WHERE status = ?',
+    [status],
+  );
+  return row?.total ?? 0;
+}
+
 export async function listCompletedBetween(db: Db, from: number, to: number): Promise<Task[]> {
   return (
     await db.getAllAsync<TaskRow>(
@@ -299,4 +307,13 @@ export async function listCompletedBetween(db: Db, from: number, to: number): Pr
       [from, to],
     )
   ).map(mapTask);
+}
+
+export async function deleteTask(db: Db, id: string): Promise<void> {
+  await db.runAsync('DELETE FROM tasks WHERE id = ?', [id]);
+}
+
+export async function deleteFinished(db: Db, status: 'hecha' | 'cancelada'): Promise<number> {
+  const result = await db.runAsync('DELETE FROM tasks WHERE status = ?', [status]);
+  return result.changes;
 }

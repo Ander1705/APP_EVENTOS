@@ -18,6 +18,7 @@ export function Button({
   label,
   onPress,
   variant = 'primary',
+  tone = 'default',
   size = 'md',
   icon,
   disabled = false,
@@ -28,6 +29,7 @@ export function Button({
   label: string;
   onPress?: () => void;
   variant?: 'primary' | 'secondary' | 'ghost';
+  tone?: 'default' | 'danger';
   size?: 'md' | 'lg';
   icon?: IconName;
   disabled?: boolean;
@@ -61,9 +63,11 @@ export function Button({
     ? 'tertiary'
     : variant === 'primary'
       ? 'onAccent'
-      : variant === 'ghost'
-        ? 'accent'
-        : 'primary';
+      : tone === 'danger'
+        ? 'danger'
+        : variant === 'ghost'
+          ? 'accent'
+          : 'primary';
   return (
     <AnimatedPressable
       accessibilityRole="button"
@@ -110,9 +114,11 @@ export function Button({
                   ? 'onAccent'
                   : textTone === 'accent'
                     ? 'accentText'
-                    : textTone === 'tertiary'
-                      ? 'textDisabled'
-                      : 'textPrimary'
+                    : textTone === 'danger'
+                      ? 'danger'
+                      : textTone === 'tertiary'
+                        ? 'textDisabled'
+                        : 'textPrimary'
               ]
             }
           />

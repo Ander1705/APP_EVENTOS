@@ -126,11 +126,17 @@ export default function WeekScreen() {
               ]}>
               <FaroText
                 variant="label"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
                 style={{ color: selected === date ? colors.bg : colors.textSecondary }}>
                 {names[index]}
               </FaroText>
               <FaroText
                 variant="headline"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
                 style={{ color: selected === date ? colors.bg : colors.textPrimary }}>
                 {Number(date.slice(-2))}
               </FaroText>
@@ -186,6 +192,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.sm,
+    marginBottom: space.md,
   },
   controls: { flexDirection: 'row', gap: space.xs },
   days: { flexDirection: 'row', gap: space.xxs },

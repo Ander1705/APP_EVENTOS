@@ -14,7 +14,10 @@ import { createCategory, listCategories } from '../../data/categories';
 import {
   cancelTask,
   completeTask,
+  countFinished,
   createTask,
+  deleteFinished,
+  deleteTask,
   listOverdue,
   listCompletedBetween,
   listPendingBetween,
@@ -60,6 +63,9 @@ type TasksState = {
   update: (db: Db, id: string, patch: TaskPatch) => Promise<Task | null>;
   duplicate: (db: Db, id: string) => Promise<Task | null>;
   restore: (db: Db, id: string) => Promise<void>;
+  remove: (db: Db, id: string) => Promise<void>;
+  countFinished: (db: Db, status: 'hecha' | 'cancelada') => Promise<number>;
+  removeFinished: (db: Db, status: 'hecha' | 'cancelada') => Promise<number>;
   addCategory: (
     db: Db,
     input: { name: string; colorKey: CategoryColorKey },
@@ -204,6 +210,32 @@ export const useTasksStore = create<TasksState>((set, get) => {
         await refresh(db);
       } catch (error) {
         reportError(error);
+      }
+    },
+    remove: async (db, id) => {
+      try {
+        await deleteTask(db, id);
+        await refresh(db);
+      } catch (error) {
+        reportError(error);
+      }
+    },
+    countFinished: async (db, status) => {
+      try {
+        return await countFinished(db, status);
+      } catch (error) {
+        reportError(error);
+        return 0;
+      }
+    },
+    removeFinished: async (db, status) => {
+      try {
+        const count = await deleteFinished(db, status);
+        await refresh(db);
+        return count;
+      } catch (error) {
+        reportError(error);
+        return 0;
       }
     },
     addCategory: async (db, input) => {

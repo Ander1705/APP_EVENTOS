@@ -7,7 +7,10 @@ import { DEFAULT_PREFERENCES } from '../../domain/preferences';
 import {
   cancelTask,
   completeTask,
+  countFinished,
   createTask,
+  deleteFinished,
+  deleteTask,
   duplicateTask,
   getTask,
   listCompletedBetween,
@@ -408,5 +411,46 @@ describe('repositorios SQLite', () => {
     await completeTask(db, 't1', 3);
     await snoozeTask(db, 't1', 7000);
     expect((await getTask(db, 't1'))?.snoozedUntil).toBeNull();
+  });
+
+  test('elimina una tarea con sus pasos y avisos y borra las terminadas por estado', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    await createTask(db, { title: 'A', date: '2026-12-04' }, 1, () => 'a');
+    await addSubtask(db, 'a', 'Paso', () => 's1');
+    await cancelTask(db, 'a', 2);
+    await createTask(db, { title: 'B', date: '2026-12-04' }, 3, () => 'b');
+    await completeTask(db, 'b', 4);
+    await createTask(db, { title: 'C', date: '2026-12-04' }, 5, () => 'c');
+
+    await deleteTask(db, 'a');
+    expect(await getTask(db, 'a')).toBeNull();
+    expect(await listSubtasks(db, 'a')).toEqual([]);
+    expect(await listReminderOffsets(db, 'a')).toEqual([]);
+
+    await createTask(db, { title: 'D', date: '2026-12-04' }, 6, () => 'd');
+    await cancelTask(db, 'd', 7);
+    await createTask(db, { title: 'E', date: '2026-12-04' }, 8, () => 'e');
+    await cancelTask(db, 'e', 9);
+
+    expect(await deleteFinished(db, 'cancelada')).toBe(2);
+    expect(await getTask(db, 'd')).toBeNull();
+    expect(await getTask(db, 'e')).toBeNull();
+    expect(await getTask(db, 'b')).not.toBeNull();
+    expect(await getTask(db, 'c')).not.toBeNull();
+  });
+
+  test('cuenta las tareas terminadas por estado', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    await createTask(db, { title: 'A', date: '2026-12-04' }, 1, () => 'a');
+    await cancelTask(db, 'a', 2);
+    await createTask(db, { title: 'B', date: '2026-12-04' }, 3, () => 'b');
+    await cancelTask(db, 'b', 4);
+    await createTask(db, { title: 'C', date: '2026-12-04' }, 5, () => 'c');
+    await completeTask(db, 'c', 6);
+
+    expect(await countFinished(db, 'cancelada')).toBe(2);
+    expect(await countFinished(db, 'hecha')).toBe(1);
   });
 });

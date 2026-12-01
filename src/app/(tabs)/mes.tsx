@@ -177,7 +177,10 @@ export default function MonthScreen() {
         title="DÍAS DE RACHA"
         meta={`Mejor racha: ${streak.best} · Meta: ${preferences.discipline.goal} ${preferences.discipline.goal === 1 ? 'tarea' : 'tareas'} y el ${preferences.discipline.percent}% de lo planeado`}
       />
-      <View style={styles.week}>
+      <View
+        style={styles.week}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden>
         {weekdays.map((day, index) => (
           <FaroText key={`${day}-${index}`} variant="label" tone="tertiary" style={styles.weekday}>
             {day}
@@ -188,7 +191,13 @@ export default function MonthScreen() {
       {Array.from({ length: cells.length / 7 }, (_, week) => (
         <View key={`semana-${week}`} style={styles.week}>
           {cells.slice(week * 7, week * 7 + 7).map((date, index) => {
-            if (!date) return <View key={`blank-${week}-${index}`} style={styles.cell} />;
+            if (!date)
+              return (
+                <View
+                  key={`blank-${week}-${index}`}
+                  style={[styles.cell, styles.day, styles.blank]}
+                />
+              );
             const state = cellState(date);
             const style = palette(state === 'por venir' ? 'vacio' : (discipline[date] ?? 'vacio'));
             const count = counts[date];
@@ -279,8 +288,9 @@ const styles = StyleSheet.create({
   controls: { flexDirection: 'row', gap: space.xs },
   week: { flexDirection: 'row', gap: space.xxs, marginBottom: space.xxs },
   weekday: { flex: 1, textAlign: 'center', paddingVertical: space.xs },
-  cell: { flex: 1, aspectRatio: 1 },
+  cell: { flex: 1, minWidth: 0, aspectRatio: 1 },
   day: { borderRadius: radius.sm, padding: space.xxs, justifyContent: 'space-between' },
+  blank: { borderWidth: dimensions.border, borderColor: 'transparent' },
   dots: { flexDirection: 'row', gap: space.xxs, alignItems: 'center' },
   dot: {
     width: dimensions.priorityDotSize,
