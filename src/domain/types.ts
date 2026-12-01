@@ -1,3 +1,5 @@
+import type { RecurrenceRule } from './recurrence/recurrence';
+
 export type Priority = 'alta' | 'media' | 'baja';
 export type TaskStatus = 'pendiente' | 'hecha' | 'cancelada';
 export type LocalDate = string;
@@ -40,6 +42,8 @@ export interface Task {
   createdAt: number;
   updatedAt: number;
   snoozedUntil: number | null;
+  recurrence: RecurrenceRule | null;
+  seriesId: string | null;
 }
 
 export interface Subtask {
@@ -60,6 +64,8 @@ export interface NewTaskInput {
   estimatedMinutes?: number | null;
   alarmMode?: boolean;
   reminderOffsets?: number[];
+  recurrence?: RecurrenceRule | null;
+  seriesId?: string | null;
 }
 
 export type TaskPatch = Partial<

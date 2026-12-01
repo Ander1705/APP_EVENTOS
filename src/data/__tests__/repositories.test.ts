@@ -34,6 +34,7 @@ import {
 import { ValidationError } from '../../domain/validation';
 import { createSqlJsDb } from './sqljsDb';
 import { listReminderOffsets, setReminderOffsets } from '../reminders';
+import { ensureUpcomingInstances, setRecurrence } from '../recurrence';
 import { describe, expect, test } from '@jest/globals';
 import { localToInstant } from '../../domain/scheduling/time';
 
@@ -112,7 +113,7 @@ describe('repositorios SQLite', () => {
     const db = await createSqlJsDb();
     await migrate(db);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 5,
+      user_version: 6,
     });
     expect(await listCategories(db)).toMatchObject([
       { name: 'Trabajo', position: 0 },
@@ -123,7 +124,7 @@ describe('repositorios SQLite', () => {
     await migrate(db);
     expect(await listCategories(db)).toHaveLength(4);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 5,
+      user_version: 6,
     });
   });
 
@@ -452,5 +453,76 @@ describe('repositorios SQLite', () => {
 
     expect(await countFinished(db, 'cancelada')).toBe(2);
     expect(await countFinished(db, 'hecha')).toBe(1);
+  });
+
+  test('series de repetición: diaria, semanal con vencida, mensual 31 y detener', async () => {
+    // Diaria con paso completado y aviso personalizado
+    const dailyDb = await createSqlJsDb();
+    await migrate(dailyDb);
+    let seq = 0;
+    const nextId = () => `gen-${++seq}`;
+    await createTask(
+      dailyDb,
+      { title: 'Gimnasio', date: '2026-12-01', time: '07:00', reminderOffsets: [60] },
+      10,
+      () => 's1',
+    );
+    const step1 = await addSubtask(dailyDb, 's1', 'Llevar toalla', () => 'sub1');
+    await toggleSubtask(dailyDb, step1.id);
+    await setRecurrence(dailyDb, 's1', { type: 'daily' }, 11);
+    expect(await ensureUpcomingInstances(dailyDb, '2026-12-01', 12, nextId)).toBe(0);
+    await completeTask(dailyDb, 's1', 13);
+    expect(await ensureUpcomingInstances(dailyDb, '2026-12-01', 14, nextId)).toBe(1);
+    const createdDaily = await getTask(dailyDb, 'gen-1');
+    expect(createdDaily).toMatchObject({
+      date: '2026-12-02',
+      time: '07:00',
+      title: 'Gimnasio',
+      status: 'pendiente',
+      seriesId: 's1',
+      recurrence: { type: 'daily' },
+    });
+    expect(await listReminderOffsets(dailyDb, 'gen-1')).toEqual([60]);
+    expect(await listSubtasks(dailyDb, 'gen-1')).toMatchObject([
+      { title: 'Llevar toalla', done: false },
+    ]);
+    expect(await ensureUpcomingInstances(dailyDb, '2026-12-01', 15, nextId)).toBe(0);
+
+    // Semanal con vencida pendiente
+    const weeklyDb = await createSqlJsDb();
+    await migrate(weeklyDb);
+    await createTask(weeklyDb, { title: 'Inglés', date: '2026-11-26' }, 20, () => 'w1');
+    await setRecurrence(weeklyDb, 'w1', { type: 'weekly', days: [1, 4] }, 21);
+    expect(await ensureUpcomingInstances(weeklyDb, '2026-12-01', 22, () => 'w2')).toBe(1);
+    expect(await getTask(weeklyDb, 'w2')).toMatchObject({ date: '2026-12-03', seriesId: 'w1' });
+    expect(await getTask(weeklyDb, 'w1')).toMatchObject({
+      status: 'pendiente',
+      date: '2026-11-26',
+    });
+
+    // Mensual día 31 en febrero
+    const monthlyDb = await createSqlJsDb();
+    await migrate(monthlyDb);
+    await createTask(monthlyDb, { title: 'Arriendo', date: '2026-01-31' }, 30, () => 'm1');
+    await setRecurrence(monthlyDb, 'm1', { type: 'monthly', day: 31 }, 31);
+    await completeTask(monthlyDb, 'm1', 32);
+    expect(await ensureUpcomingInstances(monthlyDb, '2026-02-01', 33, () => 'm2')).toBe(1);
+    expect(await getTask(monthlyDb, 'm2')).toMatchObject({ date: '2026-02-28', seriesId: 'm1' });
+
+    // Detener repetición
+    const stopDb = await createSqlJsDb();
+    await migrate(stopDb);
+    await createTask(stopDb, { title: 'Detener', date: '2026-12-01' }, 40, () => 'd1');
+    await setRecurrence(stopDb, 'd1', { type: 'daily' }, 41);
+    await setRecurrence(stopDb, 'd1', null, 42);
+    await completeTask(stopDb, 'd1', 43);
+    expect(await ensureUpcomingInstances(stopDb, '2026-12-01', 44, () => 'd2')).toBe(0);
+
+    // Duplicar no copia recurrence ni seriesId, y JSON dañado devuelve null
+    const copy = await duplicateTask(dailyDb, 's1', 50, nextId);
+    expect(copy.recurrence).toBeNull();
+    expect(copy.seriesId).toBeNull();
+    await dailyDb.runAsync('UPDATE tasks SET recurrence = ? WHERE id = ?', ['{dañado', copy.id]);
+    expect((await getTask(dailyDb, copy.id))?.recurrence).toBeNull();
   });
 });

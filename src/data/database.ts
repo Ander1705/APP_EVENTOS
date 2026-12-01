@@ -25,6 +25,9 @@ INSERT INTO reminders (id, task_id, offset_minutes) SELECT lower(hex(randomblob(
 CREATE TABLE scheduled_alarms (key TEXT PRIMARY KEY NOT NULL, notification_id TEXT NOT NULL, task_id TEXT NOT NULL, kind TEXT NOT NULL, fire_at INTEGER NOT NULL);
 ALTER TABLE tasks ADD COLUMN snoozed_until INTEGER;`,
   `ALTER TABLE scheduled_alarms ADD COLUMN content TEXT NOT NULL DEFAULT '';`,
+  `ALTER TABLE tasks ADD COLUMN recurrence TEXT;
+ALTER TABLE tasks ADD COLUMN series_id TEXT;
+CREATE INDEX idx_tasks_series ON tasks (series_id);`,
 ];
 
 export async function migrate(db: Db): Promise<void> {

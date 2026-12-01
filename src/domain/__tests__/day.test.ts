@@ -50,6 +50,8 @@ function task(
     createdAt: 0,
     updatedAt: 0,
     snoozedUntil: null,
+    recurrence: null,
+    seriesId: null,
   };
 }
 

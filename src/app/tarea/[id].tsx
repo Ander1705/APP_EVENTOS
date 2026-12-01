@@ -1,7 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   addDays,
@@ -48,6 +48,8 @@ import {
   formatOffset,
   offsetForExactTime,
 } from '../../domain/scheduling/describe';
+import { describeRule } from '../../domain/recurrence/describe';
+import { nextOccurrenceAfter, type RecurrenceRule } from '../../domain/recurrence/recurrence';
 import { localToInstant } from '../../domain/scheduling/time';
 import { useTheme } from '../../ui/theme/ThemeProvider';
 import { canUseFullScreenIntent, openFullScreenIntentSettings } from '../../services/notifications';
@@ -55,10 +57,32 @@ import {
   category as categoryTokens,
   dimensions,
   motion,
+  radius,
   space,
   touch,
   type as textStyles,
 } from '../../ui/theme/tokens';
+
+const WEEKDAYS = [
+  { day: 1, short: 'L', label: 'Lunes' },
+  { day: 2, short: 'M', label: 'Martes' },
+  { day: 3, short: 'M', label: 'Miércoles' },
+  { day: 4, short: 'J', label: 'Jueves' },
+  { day: 5, short: 'V', label: 'Viernes' },
+  { day: 6, short: 'S', label: 'Sábado' },
+  { day: 7, short: 'D', label: 'Domingo' },
+] as const;
+
+const CUSTOM_UNITS = [
+  { unit: 'day', label: 'días' },
+  { unit: 'week', label: 'semanas' },
+  { unit: 'month', label: 'meses' },
+] as const;
+
+function weekdayOf(date: string): number {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Date(Date.UTC(year!, month! - 1, day!)).getUTCDay() || 7;
+}
 
 type Dialog = 'date' | 'time' | 'reminder-time' | null;
 type Sheet = 'category' | 'postpone' | 'reminder' | null;
@@ -84,6 +108,7 @@ export default function TaskDetailScreen() {
   const refreshStore = useTasksStore((state) => state.refresh);
   const updateTask = useTasksStore((state) => state.update);
   const setReminders = useTasksStore((state) => state.setReminders);
+  const setRecurrence = useTasksStore((state) => state.setRecurrence);
   const [task, setTask] = useState<Task | null>(null);
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
   const [reminderOffsets, setReminderOffsets] = useState<number[]>([]);
@@ -151,6 +176,15 @@ export default function TaskDetailScreen() {
       if (next) setTask(next);
     },
     [db, task, updateTask],
+  );
+  const saveRecurrence = useCallback(
+    async (nextRule: RecurrenceRule | null) => {
+      if (!task) return;
+      await setRecurrence(db, task.id, nextRule);
+      const next = await getTask(db, task.id);
+      if (next) setTask(next);
+    },
+    [db, setRecurrence, task],
   );
   const titleDebouncer = useMemo(
     () =>
@@ -651,6 +685,162 @@ export default function TaskDetailScreen() {
               <PlanPanel items={planned} />
             </View>
           ) : null}
+          {task.status === 'pendiente'
+            ? (() => {
+                const rule = task.recurrence;
+                const isDailyOne = rule?.type === 'daily' && (rule.interval ?? 1) === 1;
+                const isWeekly = rule?.type === 'weekly';
+                const isMonthly = rule?.type === 'monthly';
+                const isCustom =
+                  rule !== null &&
+                  (rule.type === 'custom' || (rule.type === 'daily' && (rule.interval ?? 1) > 1));
+                const customEvery =
+                  rule?.type === 'custom'
+                    ? rule.every
+                    : rule?.type === 'daily' && (rule.interval ?? 1) > 1
+                      ? rule.interval!
+                      : 2;
+                const customUnit = rule?.type === 'custom' ? rule.unit : 'day';
+                const nextOccurrence = rule
+                  ? nextOccurrenceAfter(rule, task.date, task.date)
+                  : null;
+                return (
+                  <View style={styles.section}>
+                    <FaroText variant="callout" tone="secondary">
+                      Repetir
+                    </FaroText>
+                    <View style={styles.chips}>
+                      <Chip
+                        label="No se repite"
+                        selected={rule === null}
+                        onPress={() => void saveRecurrence(null)}
+                      />
+                      <Chip
+                        label="Cada día"
+                        selected={isDailyOne}
+                        onPress={() => void saveRecurrence({ type: 'daily' })}
+                      />
+                      <Chip
+                        label="Cada semana"
+                        selected={isWeekly}
+                        onPress={() => {
+                          if (!isWeekly)
+                            void saveRecurrence({
+                              type: 'weekly',
+                              days: [weekdayOf(task.date)],
+                            });
+                        }}
+                      />
+                      <Chip
+                        label="Cada mes"
+                        selected={isMonthly}
+                        onPress={() =>
+                          void saveRecurrence({
+                            type: 'monthly',
+                            day: Number(task.date.slice(-2)),
+                          })
+                        }
+                      />
+                      <Chip
+                        label="Personalizado"
+                        selected={isCustom}
+                        onPress={() => {
+                          if (!isCustom)
+                            void saveRecurrence({ type: 'custom', every: 2, unit: 'day' });
+                        }}
+                      />
+                    </View>
+                    {rule?.type === 'weekly' ? (
+                      <View style={styles.chips}>
+                        {WEEKDAYS.map(({ day, short, label }) => {
+                          const active = rule.days.includes(day);
+                          return (
+                            <Pressable
+                              key={day}
+                              accessibilityRole="button"
+                              accessibilityLabel={label}
+                              accessibilityState={{ selected: active }}
+                              onPress={() => {
+                                if (active && rule.days.length <= 1) return;
+                                const days = active
+                                  ? rule.days.filter((item) => item !== day)
+                                  : [...rule.days, day].sort((a, b) => a - b);
+                                void saveRecurrence({ type: 'weekly', days });
+                              }}
+                              style={[
+                                styles.dayButton,
+                                {
+                                  backgroundColor: active ? colors.accent : colors.glassFill,
+                                  borderColor: active ? colors.accent : colors.glassBorder,
+                                },
+                              ]}>
+                              <FaroText variant="callout" tone={active ? 'onAccent' : 'primary'}>
+                                {short}
+                              </FaroText>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    ) : null}
+                    {isCustom ? (
+                      <View style={styles.customRow}>
+                        <FaroText variant="callout" tone="secondary">
+                          Cada
+                        </FaroText>
+                        <View style={styles.stepper}>
+                          <IconButton
+                            icon="remove"
+                            accessibilityLabel="Menos frecuencia"
+                            onPress={() => {
+                              if (customEvery > 1)
+                                void saveRecurrence({
+                                  type: 'custom',
+                                  every: Math.min(30, customEvery - 1),
+                                  unit: customUnit,
+                                });
+                            }}
+                          />
+                          <FaroText variant="mono" style={styles.customEvery}>
+                            {customEvery}
+                          </FaroText>
+                          <IconButton
+                            icon="add"
+                            accessibilityLabel="Más frecuencia"
+                            onPress={() => {
+                              if (customEvery < 30)
+                                void saveRecurrence({
+                                  type: 'custom',
+                                  every: Math.max(1, customEvery + 1),
+                                  unit: customUnit,
+                                });
+                            }}
+                          />
+                        </View>
+                        {CUSTOM_UNITS.map(({ unit, label }) => (
+                          <Chip
+                            key={unit}
+                            label={label}
+                            selected={customUnit === unit}
+                            onPress={() =>
+                              void saveRecurrence({
+                                type: 'custom',
+                                every: Math.min(30, Math.max(1, customEvery)),
+                                unit,
+                              })
+                            }
+                          />
+                        ))}
+                      </View>
+                    ) : null}
+                    {rule ? (
+                      <FaroText variant="footnote" tone="secondary">
+                        {`${describeRule(rule)}.${nextOccurrence ? ` Al completarla, aparece la siguiente: ${formatShortDate(nextOccurrence).toLowerCase()}.` : ''}`}
+                      </FaroText>
+                    ) : null}
+                  </View>
+                );
+              })()
+            : null}
           <View style={styles.section}>
             <FaroText variant="callout" tone="secondary">
               Categoría
@@ -810,6 +1000,30 @@ const styles = StyleSheet.create({
   },
   section: { gap: space.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  dayButton: {
+    minWidth: touch.minTarget,
+    minHeight: touch.minTarget,
+    paddingHorizontal: space.xs,
+    borderRadius: radius.pill,
+    borderWidth: dimensions.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  customRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: space.xs,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+  },
+  customEvery: {
+    minWidth: space.xl,
+    textAlign: 'center',
+  },
   status: { padding: space.md, gap: space.md },
   stepRow: {
     minHeight: touch.minTarget,

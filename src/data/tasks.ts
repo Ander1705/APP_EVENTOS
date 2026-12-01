@@ -8,12 +8,13 @@ import type {
   TaskStatus,
 } from '../domain/types';
 import { ValidationError, validateTaskFields } from '../domain/validation';
+import type { RecurrenceRule } from '../domain/recurrence/recurrence';
 import type { Db } from './database';
 import { addSubtask, listSubtasks } from './subtasks';
 import { listReminderOffsets } from './reminders';
 import { DEFAULT_REMINDER_OFFSETS } from '../domain/scheduling/reminders';
 
-type TaskRow = {
+export type TaskRow = {
   id: string;
   title: string;
   description: string | null;
@@ -30,8 +31,23 @@ type TaskRow = {
   created_at: number;
   updated_at: number;
   snoozed_until: number | null;
+  recurrence: string | null;
+  series_id: string | null;
 };
-const mapTask = (row: TaskRow): Task => ({
+
+function parseRecurrence(raw: string | null): RecurrenceRule | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && 'type' in parsed
+      ? (parsed as RecurrenceRule)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export const mapTask = (row: TaskRow): Task => ({
   id: row.id,
   title: row.title,
   description: row.description,
@@ -48,6 +64,8 @@ const mapTask = (row: TaskRow): Task => ({
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   snoozedUntil: row.snoozed_until,
+  recurrence: parseRecurrence(row.recurrence),
+  seriesId: row.series_id,
 });
 const selectTask = 'SELECT * FROM tasks';
 async function requireTask(db: Db, id: string): Promise<TaskRow> {
@@ -56,11 +74,12 @@ async function requireTask(db: Db, id: string): Promise<TaskRow> {
   return row;
 }
 
-async function insertTask(
+export async function insertTask(
   db: Db,
   input: NewTaskInput,
   now: number,
   newId: () => string,
+  timezone = 'America/Bogota',
 ): Promise<Task> {
   const fields = validateTaskFields(input);
   const task: Task = {
@@ -69,7 +88,7 @@ async function insertTask(
     description: fields.description ?? null,
     date: fields.date!,
     time: fields.time ?? null,
-    timezone: 'America/Bogota',
+    timezone,
     categoryId: fields.categoryId ?? null,
     priority: fields.priority ?? 'media',
     status: 'pendiente',
@@ -80,12 +99,14 @@ async function insertTask(
     createdAt: now,
     updatedAt: now,
     snoozedUntil: null,
+    recurrence: input.recurrence ?? null,
+    seriesId: input.seriesId ?? null,
   };
   const reminderOffsets = input.reminderOffsets ?? DEFAULT_REMINDER_OFFSETS;
   if (reminderOffsets.some((offset) => !Number.isInteger(offset) || offset < 0))
     throw new ValidationError('Ese aviso no es válido.');
   await db.runAsync(
-    'INSERT INTO tasks (id,title,description,date,time,timezone,category_id,priority,status,estimated_minutes,alarm_mode,completed_at,cancelled_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    'INSERT INTO tasks (id,title,description,date,time,timezone,category_id,priority,status,estimated_minutes,alarm_mode,completed_at,cancelled_at,created_at,updated_at,recurrence,series_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     [
       task.id,
       task.title,
@@ -102,6 +123,8 @@ async function insertTask(
       null,
       now,
       now,
+      task.recurrence ? JSON.stringify(task.recurrence) : null,
+      task.seriesId,
     ],
   );
   for (const offset of new Set(reminderOffsets))
