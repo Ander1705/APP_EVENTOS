@@ -90,7 +90,8 @@ export default function HistoryScreen() {
 const styles = StyleSheet.create({
   selector: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   group: { gap: space.xs },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs },
-  ticket: { flex: 1, minWidth: 0 },
-  restore: { flexShrink: 0 },
+  // Restaurar va debajo de la ficha: a la derecha apretaba el título con letra grande.
+  row: { gap: space.xxs },
+  ticket: { minWidth: 0 },
+  restore: { alignSelf: 'flex-end' },
 });

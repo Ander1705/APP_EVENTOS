@@ -60,7 +60,8 @@ export default function WeekScreen() {
   const counts = useMemo(() => countsByDate(tasks), [tasks]);
   const chosen = grouped.get(selected) ?? [];
   const load = dayLoad(chosen);
-  const pending = chosen.filter((task) => task.status === 'pendiente');
+  // Todas las del día menos las canceladas: las hechas se muestran tachadas, como en el boceto.
+  const planned = chosen.filter((task) => task.status !== 'cancelada');
   const status = (date: LocalDate): DayDiscipline =>
     date > today
       ? 'vacio'
@@ -156,8 +157,8 @@ export default function WeekScreen() {
       <View style={styles.dayHeading}>
         <View style={styles.copy}>
           <FaroText variant="title">
-            {formatDayTitle(selected)} · {pending.length}{' '}
-            {pending.length === 1 ? 'tarea' : 'tareas'}
+            {formatDayTitle(selected)} · {planned.length}{' '}
+            {planned.length === 1 ? 'tarea' : 'tareas'}
           </FaroText>
           <FaroText variant="callout" tone="secondary">
             {formatDuration(load.minutes)}
@@ -169,8 +170,8 @@ export default function WeekScreen() {
           </FaroText>
         ) : null}
       </View>
-      {pending.length ? (
-        pending.map((task) => <PlanningTask key={task.id} task={task} categories={categories} />)
+      {planned.length ? (
+        planned.map((task) => <PlanningTask key={task.id} task={task} categories={categories} />)
       ) : (
         <FaroText variant="body" tone="secondary">
           Día libre. Toca + en Hoy para planear algo.
