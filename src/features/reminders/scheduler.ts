@@ -1,20 +1,14 @@
 import { addDays, DEFAULT_TIMEZONE, formatTime12, toLocalParts } from '../../domain/day';
 import { notificationContent } from '../../domain/scheduling/describe';
-import { diffSchedule, notificationKey } from '../../domain/scheduling/diff';
-import {
-  computeReminders,
-  DEFAULT_REMINDER_SETTINGS,
-  SNOOZE_MINUTES,
-} from '../../domain/scheduling/reminders';
-import type {
-  PlannedKind,
-  PlannedNotification,
-  ReminderSettings,
-} from '../../domain/scheduling/reminders';
+import { reconcile, notificationKey } from '../../domain/scheduling/diff';
+import { computeReminders, SNOOZE_MINUTES } from '../../domain/scheduling/reminders';
+import type { PlannedKind, ReminderSettings } from '../../domain/scheduling/reminders';
 import type { Db } from '../../data/database';
-import type { Task } from '../../domain/types';
 import { completeTask, getTask, listPendingBetween, snoozeTask } from '../../data/tasks';
 import { listReminderOffsets } from '../../data/reminders';
+import { getPreferences } from '../../data/preferences';
+import { toReminderSettings } from '../../domain/preferences';
+import { planSummaries, summaryContent } from '../../domain/scheduling/summaries';
 
 export type ScheduleRequest = {
   id: string;
@@ -22,9 +16,9 @@ export type ScheduleRequest = {
   body: string;
   dueLabel: string;
   fireAt: number;
-  channelId: 'avisos' | 'alarmas';
+  channelId: 'avisos' | 'alarmas' | 'resumenes';
   taskId: string;
-  kind: PlannedKind;
+  kind: PlannedKind | 'resumen';
 };
 export type Notifier = {
   schedule(request: ScheduleRequest): Promise<void>;
@@ -36,56 +30,96 @@ export async function syncReminders(
   db: Db,
   notifier: Notifier,
   now: number,
-  settings: ReminderSettings = DEFAULT_REMINDER_SETTINGS,
+  settings?: ReminderSettings,
 ): Promise<{ added: number; cancelled: number }> {
+  const prefs = await getPreferences(db);
+  const reminderSettings = settings ?? toReminderSettings(prefs);
   const today = toLocalParts(now, DEFAULT_TIMEZONE).date;
-  // -1 incluye insistentes de anoche movidos a esta mañana; +2 cubre el aviso más largo.
+  // +7 incluye las tareas de los resúmenes semanales.
   const tasks = await listPendingBetween(
     db,
     addDays(today, -1),
-    addDays(today, settings.windowDays + 2),
+    addDays(today, reminderSettings.windowDays + 7),
   );
-  const desired: PlannedNotification[] = [];
-  const taskById = new Map<string, Task>();
+  const desired: { key: string; content: string; request: ScheduleRequest }[] = [];
   for (const task of tasks) {
     const reminderOffsets = await listReminderOffsets(db, task.id);
-    taskById.set(task.id, task);
-    desired.push(...computeReminders({ ...task, reminderOffsets }, settings, now));
+    for (const item of computeReminders({ ...task, reminderOffsets }, reminderSettings, now)) {
+      const content = notificationContent(task, item, reminderSettings.allDayTime);
+      const id = notificationKey(item);
+      desired.push({
+        key: id,
+        content: `${content.title}\n${content.body}`,
+        request: {
+          id,
+          ...content,
+          dueLabel: formatTime12(task.time ?? reminderSettings.allDayTime),
+          fireAt: item.fireAt,
+          channelId:
+            item.kind === 'alarma' || (item.kind === 'pospuesto' && task.alarmMode)
+              ? 'alarmas'
+              : 'avisos',
+          taskId: item.taskId,
+          kind: item.kind,
+        },
+      });
+    }
   }
-  const scheduled = await db.getAllAsync<{ key: string; notification_id: string }>(
-    'SELECT key, notification_id FROM scheduled_alarms',
-    [],
-  );
-  const diff = diffSchedule(
-    desired,
-    scheduled.map(({ key, notification_id }) => ({ key, notificationId: notification_id })),
+  for (const item of planSummaries(
+    prefs.summaries,
+    today,
+    now,
+    DEFAULT_TIMEZONE,
+    reminderSettings.windowDays,
+  )) {
+    const summaryTasks =
+      item.kind === 'noche'
+        ? tasks.filter(({ date }) => date === addDays(item.date, 1))
+        : item.kind === 'manana'
+          ? tasks.filter(({ date }) => date === item.date)
+          : tasks.filter(({ date }) => date > item.date && date <= addDays(item.date, 7));
+    const content = summaryContent(item.kind, summaryTasks);
+    if (!content) continue;
+    const id = `resumen|${item.kind}|${item.fireAt}`;
+    desired.push({
+      key: id,
+      content: `${content.title}\n${content.body}`,
+      request: {
+        id,
+        ...content,
+        dueLabel: '',
+        fireAt: item.fireAt,
+        channelId: 'resumenes',
+        taskId: 'resumen',
+        kind: 'resumen',
+      },
+    });
+  }
+  const scheduled = await db.getAllAsync<{
+    key: string;
+    notification_id: string;
+    content: string;
+  }>('SELECT key, notification_id, content FROM scheduled_alarms', []);
+  const diff = reconcile(
+    desired.map(({ key, content }) => ({ key, content })),
+    scheduled.map(({ key, notification_id, content }) => ({
+      key,
+      notificationId: notification_id,
+      content,
+    })),
   );
   for (const id of diff.toCancel) {
     await notifier.cancel(id);
     await db.runAsync('DELETE FROM scheduled_alarms WHERE notification_id = ?', [id]);
   }
   let failure: unknown;
-  for (const item of diff.toAdd) {
-    const id = notificationKey(item);
-    const task = taskById.get(item.taskId);
-    if (!task) continue;
+  for (const key of diff.toAdd) {
+    const item = desired.find((entry) => entry.key === key)!;
     try {
-      const content = notificationContent(task, item, settings.allDayTime);
-      await notifier.schedule({
-        id,
-        ...content,
-        dueLabel: formatTime12(task.time ?? settings.allDayTime),
-        fireAt: item.fireAt,
-        channelId:
-          item.kind === 'alarma' || (item.kind === 'pospuesto' && task.alarmMode)
-            ? 'alarmas'
-            : 'avisos',
-        taskId: item.taskId,
-        kind: item.kind,
-      });
+      await notifier.schedule(item.request);
       await db.runAsync(
-        'INSERT INTO scheduled_alarms (key, notification_id, task_id, kind, fire_at) VALUES (?, ?, ?, ?, ?)',
-        [id, id, item.taskId, item.kind, item.fireAt],
+        'INSERT INTO scheduled_alarms (key, notification_id, task_id, kind, fire_at, content) VALUES (?, ?, ?, ?, ?, ?)',
+        [key, key, item.request.taskId, item.request.kind, item.request.fireAt, item.content],
       );
     } catch (error) {
       failure ??= error;
@@ -99,7 +133,7 @@ export async function resyncAll(
   db: Db,
   notifier: Notifier,
   now: number,
-  settings: ReminderSettings = DEFAULT_REMINDER_SETTINGS,
+  settings?: ReminderSettings,
 ): Promise<{ added: number; cancelled: number }> {
   // Android 15 elimina las alarmas cuando el usuario fuerza la detención.
   await notifier.cancelAll();

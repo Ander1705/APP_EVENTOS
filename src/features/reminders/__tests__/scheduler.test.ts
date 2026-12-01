@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { describe, expect, it } from '@jest/globals';
-import { createTask, completeTask, getTask, snoozeTask } from '../../../data/tasks';
+import { createTask, completeTask, getTask, snoozeTask, updateTask } from '../../../data/tasks';
 import { migrate } from '../../../data/database';
 import { createSqlJsDb } from '../../../data/__tests__/sqljsDb';
 import { localToInstant } from '../../../domain/scheduling/time';
@@ -194,5 +194,46 @@ describe('programador de avisos', () => {
       id: `t1|pospuesto|${B('2026-12-04', '15:12')}`,
       channelId: 'avisos',
     });
+  });
+
+  it('programa resúmenes y actualiza su contenido al cambiar el título', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    await createTask(
+      db,
+      {
+        title: 'Pagar el arriendo',
+        date: '2026-12-05',
+        time: '15:00',
+        reminderOffsets: [],
+      },
+      1,
+      () => 't1',
+    );
+    const n = fakeNotifier();
+    const now = B('2026-12-04', '10:00');
+    await syncReminders(db, n.notifier, now);
+    const id = `resumen|noche|${B('2026-12-04', '21:00')}`;
+    expect(n.scheduled.filter(({ id: scheduledId }) => scheduledId === id)).toHaveLength(1);
+    expect(n.scheduled.find(({ id: scheduledId }) => scheduledId === id)).toMatchObject({
+      title: 'Mañana tienes 1 tarea',
+      body: 'Pagar el arriendo a las 3:00 p. m.',
+      fireAt: B('2026-12-04', '21:00'),
+      channelId: 'resumenes',
+    });
+    await updateTask(db, 't1', { title: 'Pagar el arriendo de diciembre' });
+    expect(await syncReminders(db, n.notifier, now)).toEqual({ added: 1, cancelled: 1 });
+    expect(n.cancelled).toContain(id);
+    expect(n.scheduled.at(-1)?.body).toBe('Pagar el arriendo de diciembre a las 3:00 p. m.');
+  });
+
+  it('reconcilia el título en los avisos de tarea', async () => {
+    const db = await setup();
+    const n = fakeNotifier();
+    const now = B('2026-12-04', '10:00');
+    await syncReminders(db, n.notifier, now);
+    await updateTask(db, 't1', { title: 'Arriendo' });
+    expect(await syncReminders(db, n.notifier, now)).toEqual({ added: 4, cancelled: 4 });
+    expect(n.scheduled.slice(-4).every(({ title }) => title === 'Arriendo')).toBe(true);
   });
 });

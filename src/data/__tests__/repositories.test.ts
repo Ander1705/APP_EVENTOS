@@ -2,6 +2,8 @@
 import { createCategory, deleteCategory, listCategories } from '../categories';
 import { MIGRATIONS, migrate } from '../database';
 import { getThemeMode, setSetting, setThemeMode } from '../settings';
+import { getPreferences, setPreferences } from '../preferences';
+import { DEFAULT_PREFERENCES } from '../../domain/preferences';
 import {
   cancelTask,
   completeTask,
@@ -101,7 +103,7 @@ describe('repositorios SQLite', () => {
     const db = await createSqlJsDb();
     await migrate(db);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 4,
+      user_version: 5,
     });
     expect(await listCategories(db)).toMatchObject([
       { name: 'Trabajo', position: 0 },
@@ -112,7 +114,7 @@ describe('repositorios SQLite', () => {
     await migrate(db);
     expect(await listCategories(db)).toHaveLength(4);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 4,
+      user_version: 5,
     });
   });
 
@@ -142,6 +144,20 @@ describe('repositorios SQLite', () => {
     expect(await getThemeMode(db)).toBe('dark');
     await setSetting(db, 'theme', 'azul');
     expect(await getThemeMode(db)).toBe('system');
+  });
+
+  test('guarda preferencias con valores predeterminados y valida cambios', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    expect(await getPreferences(db)).toEqual(DEFAULT_PREFERENCES);
+    await setPreferences(db, { discipline: { goal: 4, percent: 80 } });
+    expect((await getPreferences(db)).discipline.goal).toBe(4);
+    expect((await getPreferences(db)).summaries).toEqual(DEFAULT_PREFERENCES.summaries);
+    await expect(setPreferences(db, { discipline: { goal: 0, percent: 80 } })).rejects.toThrow(
+      new ValidationError('La meta debe estar entre 1 y 10.'),
+    );
+    await setSetting(db, 'preferences', '{dañado');
+    expect(await getPreferences(db)).toEqual(DEFAULT_PREFERENCES);
   });
 
   test('crea, reemplaza y duplica avisos', async () => {

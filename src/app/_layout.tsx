@@ -13,14 +13,16 @@ import { useFaroFonts } from '../ui/theme/fonts';
 import { ThemeProvider, useTheme } from '../ui/theme/ThemeProvider';
 import { DATABASE_NAME, migrate } from '../data/database';
 import { useSettingsStore } from '../features/settings/store';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import {
   applyNativeAlarmActions,
   requestReminderSync,
   respondToNotification,
 } from '../features/reminders';
+import { registerDailyRefresh } from '../features/reminders/backgroundTask';
 import { setupNotifications } from '../services/notifications';
+import { useLastNotificationResponse } from '../services/useLastNotificationResponse';
 import { useTasksStore } from '../features/tasks/store';
 import { TaskAlarms } from '../../modules/task-alarms';
 
@@ -53,7 +55,7 @@ function AppTheme() {
 function ReminderBridge() {
   const db = useSQLiteContext();
   const loadNotificationPermission = useSettingsStore((state) => state.loadNotificationPermission);
-  const response = Notifications.useLastNotificationResponse();
+  const response = useLastNotificationResponse();
   useEffect(() => {
     const applyActionsAndRefresh = async () => {
       const count = await applyNativeAlarmActions(db);
@@ -63,6 +65,7 @@ function ReminderBridge() {
       await applyActionsAndRefresh();
       await setupNotifications();
       await requestReminderSync(db, true);
+      void registerDailyRefresh();
       await loadNotificationPermission();
       await useTasksStore.getState().refresh(db);
     })();
@@ -87,7 +90,7 @@ function ReminderBridge() {
     if (!response) return;
     void (async () => {
       const target = await respondToNotification(db, response);
-      Notifications.clearLastNotificationResponse();
+      if (Platform.OS !== 'web') Notifications.clearLastNotificationResponse();
       await useTasksStore.getState().refresh(db);
       if (target) {
         router.push({

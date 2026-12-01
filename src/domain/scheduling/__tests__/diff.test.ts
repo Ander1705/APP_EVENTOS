@@ -1,23 +1,18 @@
 import { expect, it } from '@jest/globals';
-import { diffSchedule, notificationKey } from '../diff';
-import type { PlannedNotification } from '../reminders';
+import { reconcile } from '../diff';
 
-it('calcula altas y cancelaciones por clave', () => {
-  const a: PlannedNotification = {
-    taskId: 't1',
-    kind: 'aviso',
-    fireAt: 1000,
-    offsetMinutes: 10,
-    movedByQuietHours: false,
-  };
-  const b: PlannedNotification = { ...a, fireAt: 2000 };
+it('reconcilia claves y contenido de notificaciones', () => {
   expect(
-    diffSchedule(
-      [a, b],
+    reconcile(
       [
-        { key: notificationKey(b), notificationId: 'n2' },
-        { key: 't2|aviso|3000', notificationId: 'n3' },
+        { key: 'a', content: 'x' },
+        { key: 'b', content: 'y' },
+      ],
+      [
+        { key: 'a', notificationId: 'a', content: 'x' },
+        { key: 'b', notificationId: 'b', content: 'viejo' },
+        { key: 'c', notificationId: 'c', content: 'z' },
       ],
     ),
-  ).toEqual({ toAdd: [a], toCancel: ['n3'] });
+  ).toEqual({ toAdd: ['b'], toCancel: ['b', 'c'] });
 });

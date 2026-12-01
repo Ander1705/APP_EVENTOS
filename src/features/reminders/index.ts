@@ -33,6 +33,7 @@ export async function respondToNotification(
   response: NotificationResponse,
 ): Promise<{ taskId: string; reprogramar: boolean } | null> {
   const { request } = response.notification;
+  if (request.identifier.startsWith('resumen|')) return null;
   const key = `${request.identifier}|${response.actionIdentifier}|${response.notification.date}`;
   if (handledResponses.has(key)) return null;
   handledResponses.add(key);

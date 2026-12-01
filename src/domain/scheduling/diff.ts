@@ -4,16 +4,18 @@ export function notificationKey(notification: PlannedNotification): string {
   return `${notification.taskId}|${notification.kind}|${notification.fireAt}`;
 }
 
-export function diffSchedule(
-  desired: PlannedNotification[],
-  scheduled: { key: string; notificationId: string }[],
-): { toAdd: PlannedNotification[]; toCancel: string[] } {
-  const desiredKeys = new Set(desired.map(notificationKey));
-  const scheduledKeys = new Set(scheduled.map(({ key }) => key));
+export function reconcile(
+  desired: { key: string; content: string }[],
+  scheduled: { key: string; notificationId: string; content: string }[],
+): { toAdd: string[]; toCancel: string[] } {
+  const scheduledByKey = new Map(scheduled.map((item) => [item.key, item.content]));
+  const desiredByKey = new Map(desired.map((item) => [item.key, item.content]));
   return {
-    toAdd: desired.filter((item) => !scheduledKeys.has(notificationKey(item))),
+    toAdd: desired
+      .filter((item) => scheduledByKey.get(item.key) !== item.content)
+      .map(({ key }) => key),
     toCancel: scheduled
-      .filter(({ key }) => !desiredKeys.has(key))
+      .filter(({ key, content }) => desiredByKey.get(key) !== content)
       .map(({ notificationId }) => notificationId),
   };
 }

@@ -24,6 +24,7 @@ INSERT INTO reminders (id, task_id, offset_minutes) SELECT lower(hex(randomblob(
   `-- Sin llave foránea para cancelar registros huérfanos en el sistema de notificaciones.
 CREATE TABLE scheduled_alarms (key TEXT PRIMARY KEY NOT NULL, notification_id TEXT NOT NULL, task_id TEXT NOT NULL, kind TEXT NOT NULL, fire_at INTEGER NOT NULL);
 ALTER TABLE tasks ADD COLUMN snoozed_until INTEGER;`,
+  `ALTER TABLE scheduled_alarms ADD COLUMN content TEXT NOT NULL DEFAULT '';`,
 ];
 
 export async function migrate(db: Db): Promise<void> {

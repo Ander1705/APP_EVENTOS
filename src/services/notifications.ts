@@ -30,20 +30,23 @@ export const notifier: Notifier = {
       });
       return;
     }
+    const isSummary = request.channelId === 'resumenes';
     await Notifications.scheduleNotificationAsync({
       identifier: request.id,
       content: {
         title: request.title,
         body: request.body,
         data: { taskId: request.taskId, kind: request.kind },
-        categoryIdentifier: CATEGORY_ID,
+        ...(isSummary ? {} : { categoryIdentifier: CATEGORY_ID }),
         sound: 'default',
-        priority: Notifications.AndroidNotificationPriority.HIGH,
+        priority: isSummary
+          ? Notifications.AndroidNotificationPriority.DEFAULT
+          : Notifications.AndroidNotificationPriority.HIGH,
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: request.fireAt,
-        channelId: 'avisos',
+        channelId: isSummary ? 'resumenes' : 'avisos',
         delivery: 'bestEffort',
       },
     });
@@ -74,6 +77,12 @@ export async function setupNotifications(): Promise<void> {
     description: 'Te recuerda tus tareas antes de la hora',
     importance: AndroidImportance.HIGH,
     vibrationPattern: [0, 250, 200, 250],
+    lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+  });
+  await Notifications.setNotificationChannelAsync('resumenes', {
+    name: 'Resúmenes',
+    description: 'Lo que tienes hoy, mañana y en la semana',
+    importance: AndroidImportance.DEFAULT,
     lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
   });
   // El canal del paso 3.3 ahora lo maneja el módulo nativo.
