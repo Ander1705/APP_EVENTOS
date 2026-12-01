@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   dayPhrase,
   describePlanned,
+  notificationContent,
   formatOffset,
   offsetForExactTime,
   summarizeOffsets,
@@ -77,5 +78,41 @@ describe('textos de avisos', () => {
       time: '3:00 p. m.',
       label: null,
     });
+  });
+
+  it('describe notificaciones con hora y de todo el día', () => {
+    const task = { title: 'Pagar el arriendo', date: '2026-12-04', time: '15:00', timezone: zone };
+    const planned = (
+      fireAt: number,
+      kind: PlannedNotification['kind'] = 'aviso',
+    ): PlannedNotification => ({
+      taskId: 't1',
+      kind,
+      fireAt,
+      offsetMinutes: null,
+      movedByQuietHours: false,
+    });
+    const body = (fireAt: number, kind?: PlannedNotification['kind']) =>
+      notificationContent(task, planned(fireAt, kind), '09:00');
+    expect(body(B('2026-12-04', '14:30'))).toEqual({
+      title: task.title,
+      body: 'Hoy a las 3:00 p. m. · en 30 min',
+    });
+    expect(body(B('2026-12-03', '15:00')).body).toBe('Mañana a las 3:00 p. m.');
+    expect(body(B('2026-12-02', '15:00')).body).toBe('El vie 4 dic a las 3:00 p. m.');
+    expect(body(B('2026-12-04', '13:30')).body).toBe('Hoy a las 3:00 p. m. · en 1 h 30 min');
+    expect(body(B('2026-12-04', '15:00'), 'insistente').body).toBe('Es ahora · 3:00 p. m.');
+    expect(body(B('2026-12-04', '15:10'), 'insistente').body).toBe(
+      'Sigue pendiente · era a las 3:00 p. m.',
+    );
+    expect(body(B('2026-12-04', '14:52'), 'pospuesto').body).toBe(
+      'Hoy a las 3:00 p. m. · en 8 min',
+    );
+    const allDay = { ...task, time: null };
+    const allDayBody = (fireAt: number, kind: PlannedNotification['kind']) =>
+      notificationContent(allDay, planned(fireAt, kind), '09:00');
+    expect(allDayBody(B('2026-12-03', '09:00'), 'aviso').body).toBe('Mañana, todo el día');
+    expect(allDayBody(B('2026-12-04', '09:00'), 'insistente').body).toBe('Hoy, todo el día');
+    expect(allDayBody(B('2026-12-04', '09:10'), 'insistente').body).toBe('Sigue pendiente');
   });
 });

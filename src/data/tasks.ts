@@ -29,6 +29,7 @@ type TaskRow = {
   cancelled_at: number | null;
   created_at: number;
   updated_at: number;
+  snoozed_until: number | null;
 };
 const mapTask = (row: TaskRow): Task => ({
   id: row.id,
@@ -46,6 +47,7 @@ const mapTask = (row: TaskRow): Task => ({
   cancelledAt: row.cancelled_at,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+  snoozedUntil: row.snoozed_until,
 });
 const selectTask = 'SELECT * FROM tasks';
 async function requireTask(db: Db, id: string): Promise<TaskRow> {
@@ -77,6 +79,7 @@ async function insertTask(
     cancelledAt: null,
     createdAt: now,
     updatedAt: now,
+    snoozedUntil: null,
   };
   const reminderOffsets = input.reminderOffsets ?? DEFAULT_REMINDER_OFFSETS;
   if (reminderOffsets.some((offset) => !Number.isInteger(offset) || offset < 0))
@@ -180,7 +183,7 @@ export async function updateTask(
     alarmMode: fields.alarmMode ?? current.alarm_mode === 1,
   };
   await db.runAsync(
-    'UPDATE tasks SET title=?,description=?,date=?,time=?,category_id=?,priority=?,estimated_minutes=?,alarm_mode=?,updated_at=? WHERE id=?',
+    'UPDATE tasks SET title=?,description=?,date=?,time=?,category_id=?,priority=?,estimated_minutes=?,alarm_mode=?,snoozed_until=?,updated_at=? WHERE id=?',
     [
       values.title,
       values.description,
@@ -190,11 +193,24 @@ export async function updateTask(
       values.priority,
       values.estimatedMinutes,
       values.alarmMode ? 1 : 0,
+      'date' in fields || 'time' in fields ? null : current.snoozed_until,
       now,
       id,
     ],
   );
   return (await getTask(db, id))!;
+}
+
+export async function snoozeTask(
+  db: Db,
+  id: string,
+  until: number,
+  now = Date.now(),
+): Promise<void> {
+  await db.runAsync(
+    "UPDATE tasks SET snoozed_until=?,updated_at=? WHERE id=? AND status='pendiente'",
+    [until, now, id],
+  );
 }
 
 async function setStatus(db: Db, id: string, status: TaskStatus, now: number): Promise<Task> {

@@ -1,4 +1,11 @@
-import { addDays, formatShortDate, formatTime12, minutesToTime, toLocalParts } from '../day';
+import {
+  addDays,
+  formatDuration,
+  formatShortDate,
+  formatTime12,
+  minutesToTime,
+  toLocalParts,
+} from '../day';
 import type { LocalDate, LocalTime } from '../types';
 import type { PlannedNotification } from './reminders';
 import { localToInstant } from './time';
@@ -62,6 +69,39 @@ export function describePlanned(
         ? 'repetición'
         : planned.movedByQuietHours
           ? 'movido por horario silencioso'
-          : null;
+          : planned.kind === 'pospuesto'
+            ? 'pospuesto'
+            : null;
   return { day, time, label };
+}
+
+export function notificationContent(
+  task: { title: string; date: LocalDate; time: LocalTime | null; timezone: string },
+  planned: PlannedNotification,
+  allDayTime: LocalTime,
+): { title: string; body: string } {
+  const due = localToInstant(task.date, task.time ?? allDayTime, task.timezone);
+  const fireDate = toLocalParts(planned.fireAt, task.timezone).date;
+  let body: string;
+  if (task.time === null) {
+    body =
+      planned.fireAt < due
+        ? `${capitalize(dayPhrase(task.date, fireDate))}, todo el día`
+        : planned.fireAt === due
+          ? 'Hoy, todo el día'
+          : 'Sigue pendiente';
+  } else {
+    const time = formatTime12(task.time);
+    body =
+      planned.fireAt < due
+        ? `${capitalize(dayPhrase(task.date, fireDate))} a las ${time}${fireDate === task.date ? ` · en ${formatDuration(Math.round((due - planned.fireAt) / 60000))}` : ''}`
+        : planned.fireAt === due
+          ? `Es ahora · ${time}`
+          : `Sigue pendiente · era a las ${time}`;
+  }
+  return { title: task.title, body };
+}
+
+function capitalize(value: string): string {
+  return value[0]!.toUpperCase() + value.slice(1);
 }

@@ -21,6 +21,9 @@ INSERT INTO categories (id, name, color_key, position, created_at) VALUES ('cat_
   `CREATE TABLE reminders (id TEXT PRIMARY KEY NOT NULL, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, offset_minutes INTEGER NOT NULL CHECK (offset_minutes >= 0), UNIQUE (task_id, offset_minutes));
 CREATE INDEX idx_reminders_task ON reminders (task_id);
 INSERT INTO reminders (id, task_id, offset_minutes) SELECT lower(hex(randomblob(16))), t.id, o.m FROM tasks t, (SELECT 1440 AS m UNION ALL SELECT 60 UNION ALL SELECT 10) o WHERE t.status = 'pendiente';`,
+  `-- Sin llave foránea para cancelar registros huérfanos en el sistema de notificaciones.
+CREATE TABLE scheduled_alarms (key TEXT PRIMARY KEY NOT NULL, notification_id TEXT NOT NULL, task_id TEXT NOT NULL, kind TEXT NOT NULL, fire_at INTEGER NOT NULL);
+ALTER TABLE tasks ADD COLUMN snoozed_until INTEGER;`,
 ];
 
 export async function migrate(db: Db): Promise<void> {

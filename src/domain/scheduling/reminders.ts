@@ -3,6 +3,7 @@ import type { LocalDate, LocalTime, TaskStatus } from '../types';
 import { localToInstant } from './time';
 
 export const DEFAULT_REMINDER_OFFSETS = [1440, 60, 10];
+export const SNOOZE_MINUTES = 10;
 export type ReminderSettings = {
   quietHours: { start: LocalTime; end: LocalTime } | null;
   insistent: { enabled: boolean; everyMinutes: number; times: number };
@@ -23,8 +24,9 @@ export type ReminderTask = {
   status: TaskStatus;
   alarmMode: boolean;
   reminderOffsets: number[];
+  snoozedUntil?: number | null;
 };
-export type PlannedKind = 'aviso' | 'alarma' | 'insistente';
+export type PlannedKind = 'aviso' | 'alarma' | 'insistente' | 'pospuesto';
 export type PlannedNotification = {
   taskId: string;
   kind: PlannedKind;
@@ -51,7 +53,7 @@ export function computeReminders(
   const due = localToInstant(task.date, task.time ?? settings.allDayTime, task.timezone);
   const horizon = now + settings.windowDays * 86400000;
   const planned: PlannedNotification[] = [];
-  if (task.alarmMode && now < due && due <= horizon) {
+  if (task.alarmMode) {
     planned.push({
       taskId: task.id,
       kind: 'alarma',
@@ -63,32 +65,28 @@ export function computeReminders(
   const avisos: PlannedNotification[] = [];
   for (const offsetMinutes of [...new Set(task.reminderOffsets)].sort((a, b) => b - a)) {
     const fireAt = due - offsetMinutes * 60000;
-    if (fireAt > now && fireAt <= horizon) {
-      avisos.push({
-        taskId: task.id,
-        kind: 'aviso',
-        fireAt,
-        offsetMinutes,
-        movedByQuietHours: false,
-      });
-    }
+    avisos.push({
+      taskId: task.id,
+      kind: 'aviso',
+      fireAt,
+      offsetMinutes,
+      movedByQuietHours: false,
+    });
   }
   planned.push(...avisos);
-  if (!task.alarmMode && settings.insistent.enabled && avisos.length) {
-    const last = Math.max(...avisos.map(({ fireAt }) => fireAt));
+  if (!task.alarmMode && settings.insistent.enabled && task.reminderOffsets.length) {
+    const last = due - Math.min(...task.reminderOffsets) * 60000;
     const interval = settings.insistent.everyMinutes * 60000;
     const base = Math.max(last + interval, due);
     for (let k = 0; k < settings.insistent.times; k++) {
       const fireAt = base + k * interval;
-      if (fireAt <= horizon) {
-        planned.push({
-          taskId: task.id,
-          kind: 'insistente',
-          fireAt,
-          offsetMinutes: null,
-          movedByQuietHours: false,
-        });
-      }
+      planned.push({
+        taskId: task.id,
+        kind: 'insistente',
+        fireAt,
+        offsetMinutes: null,
+        movedByQuietHours: false,
+      });
     }
   }
   const adjusted = planned.flatMap((item) => {
@@ -106,7 +104,20 @@ export function computeReminders(
     };
     return task.alarmMode && moved.fireAt >= due ? [] : [moved];
   });
+  let filtered = adjusted.filter(({ fireAt }) => fireAt > now && fireAt <= horizon);
+  if (task.snoozedUntil != null && task.snoozedUntil > now && task.snoozedUntil <= horizon) {
+    filtered = filtered.filter(
+      (item) => item.kind === 'alarma' || item.fireAt > task.snoozedUntil!,
+    );
+    filtered.push({
+      taskId: task.id,
+      kind: 'pospuesto',
+      fireAt: task.snoozedUntil,
+      offsetMinutes: null,
+      movedByQuietHours: false,
+    });
+  }
   const unique = new Map<number, PlannedNotification>();
-  for (const item of adjusted) if (!unique.has(item.fireAt)) unique.set(item.fireAt, item);
+  for (const item of filtered) if (!unique.has(item.fireAt)) unique.set(item.fireAt, item);
   return [...unique.values()].sort((a, b) => a.fireAt - b.fireAt);
 }

@@ -154,6 +154,72 @@ describe('computeReminders', () => {
       [B('2026-12-04', '15:30'), 'insistente', false],
     ]);
   });
+  it('conserva insistentes aunque la hora de aviso ya pasó', () => {
+    const same = task('2026-12-04', '15:00', [30, 10]);
+    expect(view(computeReminders(same, settings(), B('2026-12-04', '14:55')))).toEqual([
+      [B('2026-12-04', '15:00'), 'insistente', false],
+      [B('2026-12-04', '15:10'), 'insistente', false],
+      [B('2026-12-04', '15:20'), 'insistente', false],
+    ]);
+    expect(view(computeReminders(same, settings(), B('2026-12-04', '15:05')))).toEqual([
+      [B('2026-12-04', '15:10'), 'insistente', false],
+      [B('2026-12-04', '15:20'), 'insistente', false],
+    ]);
+  });
+  it('filtra el aviso después de moverlo por horario silencioso', () => {
+    expect(
+      view(
+        computeReminders(task('2026-12-05', '07:00', [480]), settings(), B('2026-12-04', '23:30')),
+      ),
+    ).toEqual([
+      [B('2026-12-05', '06:00'), 'aviso', true],
+      [B('2026-12-05', '07:00'), 'insistente', false],
+      [B('2026-12-05', '07:10'), 'insistente', false],
+      [B('2026-12-05', '07:20'), 'insistente', false],
+    ]);
+  });
+  it('agrega una posposición y oculta avisos anteriores', () => {
+    const same = task('2026-12-04', '15:00', [30, 10]);
+    expect(
+      view(
+        computeReminders(
+          { ...same, snoozedUntil: B('2026-12-04', '15:12') },
+          settings(),
+          B('2026-12-04', '15:02'),
+        ),
+      ),
+    ).toEqual([
+      [B('2026-12-04', '15:12'), 'pospuesto', false],
+      [B('2026-12-04', '15:20'), 'insistente', false],
+    ]);
+  });
+  it('no mueve la posposición por horario silencioso ni revive una vencida', () => {
+    const alarm = task('2026-12-04', '22:30', [60], true);
+    expect(
+      view(
+        computeReminders(
+          { ...alarm, snoozedUntil: B('2026-12-04', '22:05') },
+          settings(),
+          B('2026-12-04', '21:55'),
+        ),
+      ),
+    ).toEqual([
+      [B('2026-12-04', '22:05'), 'pospuesto', false],
+      [B('2026-12-04', '22:30'), 'alarma', false],
+    ]);
+    expect(
+      view(
+        computeReminders(
+          { ...task('2026-12-04', '15:00', [30, 10]), snoozedUntil: B('2026-12-04', '15:00') },
+          settings(),
+          B('2026-12-04', '15:02'),
+        ),
+      ),
+    ).toEqual([
+      [B('2026-12-04', '15:10'), 'insistente', false],
+      [B('2026-12-04', '15:20'), 'insistente', false],
+    ]);
+  });
 });
 
 describe('isInQuietHours', () => {

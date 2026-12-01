@@ -16,7 +16,7 @@ const tickets = [
     categoryKey: 'personal',
     categoryName: 'Personal',
     title: 'Llamar al casero',
-    meta: `Ayer \u00b7 reprogramar o cancelar`,
+    meta: `Ayer · reprogramar o cancelar`,
     time: 'Ayer',
     state: 'vencida',
     priority: 'media',
@@ -24,7 +24,7 @@ const tickets = [
   {
     turn: 1,
     categoryKey: 'tramites',
-    categoryName: 'Tr\u00e1mites',
+    categoryName: 'Trámites',
     title: 'Pagar recibo de la luz',
     meta: 'Hecha a las 8:12',
     time: '8:00',
@@ -44,8 +44,8 @@ const tickets = [
     turn: 3,
     categoryKey: 'estudio',
     categoryName: 'Estudio',
-    title: 'Entregar taller de c\u00e1lculo',
-    meta: `1 h \u00b7 2 de 3 pasos`,
+    title: 'Entregar taller de cálculo',
+    meta: `1 h · 2 de 3 pasos`,
     time: '11:59',
     state: 'pendiente',
     priority: 'alta',
@@ -90,7 +90,7 @@ export default function CatalogoScreen() {
           onClose={() => setSheetVisible(false)}
           title="Nueva tarea">
           <TextField
-            label={'T\u00edtulo'}
+            label={'Título'}
             value={sheetTitle}
             onChangeText={setSheetTitle}
             autoFocus={false}
@@ -104,7 +104,7 @@ export default function CatalogoScreen() {
       <View style={styles.page}>
         <View style={styles.group}>
           <FaroText variant="largeTitle" accessibilityRole="header">
-            {'Cat\u00e1logo'}
+            {'Catálogo'}
           </FaroText>
           <FaroText variant="callout" tone="secondary">
             Lunes 30 de noviembre
@@ -116,9 +116,7 @@ export default function CatalogoScreen() {
             time={alternate ? '15:20' : '10:00'}
             title={alternate ? 'Cita EPS medicina general' : 'Daily con el equipo'}
             meta={
-              alternate
-                ? `Personal \u00b7 en 5 h \u00b7 alarma`
-                : `Trabajo \u00b7 en 25 min \u00b7 avisos 9:00 y 9:50`
+              alternate ? `Personal · en 5 h · alarma` : `Trabajo · en 25 min · avisos 9:00 y 9:50`
             }
             actions={
               <>
@@ -154,14 +152,14 @@ export default function CatalogoScreen() {
         <View style={styles.group}>
           <FaroText variant="title">Campo de texto</FaroText>
           <TextField
-            label={'T\u00edtulo'}
+            label={'Título'}
             value={sectionTitle}
             onChangeText={setSectionTitle}
             placeholder="Ej. Pagar el recibo del agua"
-            helper={'Lo \u00fanico obligatorio.'}
+            helper={'Lo único obligatorio.'}
           />
           <TextField
-            label={'Descripci\u00f3n'}
+            label={'Descripción'}
             value={description}
             onChangeText={setDescription}
             multiline

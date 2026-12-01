@@ -39,6 +39,7 @@ export interface Task {
   cancelledAt: number | null;
   createdAt: number;
   updatedAt: number;
+  snoozedUntil: number | null;
 }
 
 export interface Subtask {

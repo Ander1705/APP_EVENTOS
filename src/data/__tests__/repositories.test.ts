@@ -13,6 +13,7 @@ import {
   listTasksForDate,
   restoreTask,
   rescheduleTask,
+  snoozeTask,
   updateTask,
 } from '../tasks';
 import {
@@ -100,7 +101,7 @@ describe('repositorios SQLite', () => {
     const db = await createSqlJsDb();
     await migrate(db);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 3,
+      user_version: 4,
     });
     expect(await listCategories(db)).toMatchObject([
       { name: 'Trabajo', position: 0 },
@@ -111,7 +112,7 @@ describe('repositorios SQLite', () => {
     await migrate(db);
     expect(await listCategories(db)).toHaveLength(4);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 3,
+      user_version: 4,
     });
   });
 
@@ -339,5 +340,17 @@ describe('repositorios SQLite', () => {
     const progress = await subtaskProgress(db, ['t1', 't2']);
     expect(progress).toEqual(new Map([['t1', { done: 2, total: 3 }]]));
     expect(await subtaskProgress(db, [])).toEqual(new Map());
+  });
+  test('pospone tareas pendientes y limpia la posposición al cambiar su horario', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    await createTask(db, { title: 'Tarea', date: '2026-12-04', time: '15:00' }, 1, () => 't1');
+    await snoozeTask(db, 't1', 5000, 2);
+    expect((await getTask(db, 't1'))?.snoozedUntil).toBe(5000);
+    expect((await updateTask(db, 't1', { title: 'Otro' }))?.snoozedUntil).toBe(5000);
+    expect((await updateTask(db, 't1', { time: '16:00' }))?.snoozedUntil).toBeNull();
+    await completeTask(db, 't1', 3);
+    await snoozeTask(db, 't1', 7000);
+    expect((await getTask(db, 't1'))?.snoozedUntil).toBeNull();
   });
 });

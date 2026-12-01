@@ -49,6 +49,7 @@ function task(
     cancelledAt: null,
     createdAt: 0,
     updatedAt: 0,
+    snoozedUntil: null,
   };
 }
 
