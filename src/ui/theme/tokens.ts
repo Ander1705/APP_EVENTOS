@@ -149,11 +149,11 @@ export const motion = {
   ticketPressScale: 0.98,
   swipe: {
     distanceRatio: 0.4,
-    flickVelocity: 800,
-    minFlickDistance: 20,
+    flickVelocity: 1000,
+    minFlickDistance: 48,
     counterVelocity: 300,
-    activeOffsetX: 12,
-    failOffsetY: 10,
+    activeOffsetX: 24,
+    failOffsetY: 8,
   },
 } as const;
 export const opacity = { disabled: 0.35 } as const;

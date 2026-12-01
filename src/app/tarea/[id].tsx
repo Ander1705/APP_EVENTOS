@@ -310,8 +310,9 @@ export default function TaskDetailScreen() {
         { paddingBottom: insets.bottom + space.md, backgroundColor: colors.bg },
       ]}>
       <Button
-        label="Hecho"
+        label="Completar"
         icon="check"
+        accessibilityLabel="Completar tarea"
         onPress={() =>
           void store.complete(db, task.id).then(() => {
             store.showUndo(task.id, 'Tarea hecha');

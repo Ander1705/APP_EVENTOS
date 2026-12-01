@@ -10,6 +10,7 @@ import {
   createTask,
   duplicateTask,
   getTask,
+  listCompletedBetween,
   listOverdue,
   listPendingBetween,
   listTasksForDate,
@@ -29,6 +30,9 @@ import { ValidationError } from '../../domain/validation';
 import { createSqlJsDb } from './sqljsDb';
 import { listReminderOffsets, setReminderOffsets } from '../reminders';
 import { describe, expect, test } from '@jest/globals';
+import { localToInstant } from '../../domain/scheduling/time';
+
+const B = (date: string, time: string) => localToInstant(date, time, 'America/Bogota');
 
 describe('repositorios SQLite', () => {
   test('duplica una tarea completada y sus subtareas sin estado completado', async () => {
@@ -326,6 +330,21 @@ describe('repositorios SQLite', () => {
       'A',
       'C',
     ]);
+  });
+
+  test('lista las tareas completadas dentro del rango por hora de finalización', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    await createTask(db, { title: 'Mañana', date: '2026-12-01' }, 1, () => 't1');
+    await completeTask(db, 't1', B('2026-11-30', '23:26'));
+    expect(
+      (await listCompletedBetween(db, B('2026-11-30', '00:00'), B('2026-12-01', '00:00'))).map(
+        ({ id }) => id,
+      ),
+    ).toEqual(['t1']);
+    expect(
+      await listCompletedBetween(db, B('2026-11-29', '00:00'), B('2026-11-30', '00:00')),
+    ).toEqual([]);
   });
 
   test('subtareas conservan posición y alternan completado', async () => {

@@ -57,6 +57,7 @@ export default function HomeScreen() {
     today,
     nowMinutes,
     todayTasks,
+    completedToday,
     overdue,
     upcoming,
     progress,
@@ -121,7 +122,13 @@ export default function HomeScreen() {
   const next = getNextTask(todayTasks);
   const load = dayLoad(todayTasks);
   const turns = assignTurns(todayTasks);
-  const finished = todayTasks.filter((task) => task.status !== 'pendiente');
+  const finished = [
+    ...new Map(
+      [...todayTasks.filter((task) => task.status !== 'pendiente'), ...completedToday].map(
+        (task) => [task.id, task],
+      ),
+    ).values(),
+  ];
   const categoryFor = (task: Task) =>
     categories.find((category) => category.id === task.categoryId);
   const nextCategory = next ? categoryFor(next)?.name : undefined;
@@ -628,7 +635,13 @@ export default function HomeScreen() {
                       state={task.status}
                       title={task.title}
                       meta={task.status === 'hecha' ? 'Hecha hoy' : 'Cancelada'}
-                      time={task.time ? formatTimeParts(task.time).time : 'Todo el día'}
+                      time={
+                        task.date !== today
+                          ? formatShortDate(task.date)
+                          : task.time
+                            ? formatTimeParts(task.time).time
+                            : 'Todo el día'
+                      }
                       categoryName={category?.name}
                       categoryKey={category?.colorKey}
                       priority={task.priority !== 'media' ? task.priority : undefined}

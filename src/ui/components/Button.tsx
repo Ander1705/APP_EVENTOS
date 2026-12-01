@@ -22,6 +22,7 @@ export function Button({
   icon,
   disabled = false,
   accessibilityHint,
+  accessibilityLabel,
   style,
 }: {
   label: string;
@@ -31,6 +32,7 @@ export function Button({
   icon?: IconName;
   disabled?: boolean;
   accessibilityHint?: string;
+  accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useTheme();
@@ -66,6 +68,7 @@ export function Button({
     <AnimatedPressable
       accessibilityRole="button"
       accessibilityHint={accessibilityHint}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPressIn={() => {

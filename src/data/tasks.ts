@@ -267,3 +267,12 @@ export async function listPendingBetween(db: Db, from: LocalDate, to: LocalDate)
     )
   ).map(mapTask);
 }
+
+export async function listCompletedBetween(db: Db, from: number, to: number): Promise<Task[]> {
+  return (
+    await db.getAllAsync<TaskRow>(
+      `${selectTask} WHERE status = 'hecha' AND completed_at >= ? AND completed_at < ? ORDER BY completed_at DESC`,
+      [from, to],
+    )
+  ).map(mapTask);
+}

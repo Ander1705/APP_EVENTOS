@@ -9,12 +9,14 @@ import type {
   TaskPatch,
 } from '../../domain/types';
 import { addDays, toLocalParts, DEFAULT_TIMEZONE } from '../../domain/day';
+import { localToInstant } from '../../domain/scheduling/time';
 import { createCategory, listCategories } from '../../data/categories';
 import {
   cancelTask,
   completeTask,
   createTask,
   listOverdue,
+  listCompletedBetween,
   listPendingBetween,
   listTasksForDate,
   rescheduleTask,
@@ -33,6 +35,7 @@ type TasksState = {
   today: LocalDate | null;
   nowMinutes: number;
   todayTasks: Task[];
+  completedToday: Task[];
   overdue: Task[];
   upcoming: Task[];
   progress: Map<string, { done: number; total: number }>;
@@ -70,13 +73,19 @@ export const useTasksStore = create<TasksState>((set, get) => {
   };
   const refresh = async (db: Db, now = Date.now()) => {
     const { date, minutes } = toLocalParts(now, DEFAULT_TIMEZONE);
-    const [todayTasks, overdue, tomorrowTasks, upcoming, categories] = await Promise.all([
-      listTasksForDate(db, date),
-      listOverdue(db, date),
-      listTasksForDate(db, addDays(date, 1)),
-      listPendingBetween(db, addDays(date, 1), addDays(date, 7)),
-      listCategories(db),
-    ]);
+    const [todayTasks, overdue, tomorrowTasks, upcoming, categories, completedToday] =
+      await Promise.all([
+        listTasksForDate(db, date),
+        listOverdue(db, date),
+        listTasksForDate(db, addDays(date, 1)),
+        listPendingBetween(db, addDays(date, 1), addDays(date, 7)),
+        listCategories(db),
+        listCompletedBetween(
+          db,
+          localToInstant(date, '00:00', DEFAULT_TIMEZONE),
+          localToInstant(addDays(date, 1), '00:00', DEFAULT_TIMEZONE),
+        ),
+      ]);
     const progress = await subtaskProgress(
       db,
       [...todayTasks, ...overdue, ...upcoming].map((task) => task.id),
@@ -85,6 +94,7 @@ export const useTasksStore = create<TasksState>((set, get) => {
       today: date,
       nowMinutes: minutes,
       todayTasks,
+      completedToday,
       overdue,
       upcoming,
       progress,
@@ -100,6 +110,7 @@ export const useTasksStore = create<TasksState>((set, get) => {
     today: null,
     nowMinutes: 0,
     todayTasks: [],
+    completedToday: [],
     overdue: [],
     upcoming: [],
     progress: new Map(),
