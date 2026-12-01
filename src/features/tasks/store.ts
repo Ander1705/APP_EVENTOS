@@ -26,6 +26,8 @@ import type { Db } from '../../data/database';
 import { subtaskProgress } from '../../data/subtasks';
 import { ValidationError } from '../../domain/validation';
 import { setReminderOffsets } from '../../data/reminders';
+import { requestReminderSync } from '../reminders';
+import { useSettingsStore } from '../settings/store';
 
 type TasksState = {
   today: LocalDate | null;
@@ -90,6 +92,9 @@ export const useTasksStore = create<TasksState>((set, get) => {
       categories,
       loaded: true,
     });
+    void requestReminderSync(db).catch(() =>
+      set({ errorMessage: 'No pude programar los avisos. Abre Faro de nuevo para reintentar.' }),
+    );
   };
   return {
     today: null,
@@ -114,6 +119,15 @@ export const useTasksStore = create<TasksState>((set, get) => {
     addTask: async (db, input) => {
       try {
         await createTask(db, input);
+        if (
+          input.reminderOffsets === undefined ||
+          input.reminderOffsets.length > 0 ||
+          input.alarmMode
+        )
+          void useSettingsStore
+            .getState()
+            .askIfUndetermined()
+            .catch(() => {});
         await refresh(db);
         return true;
       } catch (error) {

@@ -36,13 +36,31 @@ En Ajustes > Ajustes adicionales > Opciones de desarrollador, activar:
 - [ ] Con la letra del sistema en tamaño máximo, el texto crece y no se corta.
 - [ ] Al editar `src/app/index.tsx` y guardar, el cambio aparece en el celular sin recompilar.
 
+## Fase 3.3: avisos con notificaciones
+
+Para probar rápido, crear la tarea para dentro de 5 a 10 minutos y agregarle un aviso con "A una hora exacta" a 2 o 3 minutos.
+
+- [ ] Al guardar la primera tarea, Android pregunta si Faro puede enviar notificaciones. Si se niega, en Hoy aparece "Faro no puede avisarte" y el botón "Activar" abre los ajustes de notificaciones de Faro.
+- [ ] El aviso llega a la hora con el título de la tarea, un texto como "Hoy a las 3:00 p. m. · en 3 min" y los botones "Hecho", "Posponer 10 min" y "Reprogramar".
+- [ ] "Hecho" con Faro cerrada desde recientes: la notificación se quita, la tarea aparece hecha al abrir Faro y no llegan más avisos de esa tarea.
+- [ ] "Posponer 10 min": la notificación se quita y vuelve a llegar 10 minutos después.
+- [ ] "Reprogramar": abre Faro en esa tarea con la hoja "Posponer" abierta.
+- [ ] Tocar la notificación abre la tarea.
+- [ ] Sin tocar nada: a la hora de la tarea llega "Es ahora" y después dos repeticiones cada 10 minutos ("Sigue pendiente").
+- [ ] Tarea en modo alarma: a la hora llega un aviso del canal "Modo alarma" y, mientras está programada, se ve el ícono de alarma en la barra de estado. La pantalla completa llega en el paso 3.4.
+- [ ] Completar o cancelar la tarea en la app antes del aviso: no llega nada.
+- [ ] Cambiar la hora de la tarea: el aviso llega a la hora nueva y no a la vieja.
+- [ ] Puntualidad: con la pantalla apagada más de 10 minutos, anotar con cuántos segundos de retraso llega cada aviso. Si en este Xiaomi llegan con más de un minuto de retraso, los avisos normales pasan a usar `setAlarmClock` (como el modo alarma).
+- [ ] Reinicio: con un aviso pendiente, reiniciar el celular y no abrir Faro. El aviso llega.
+
 ## Recordatorios y alarmas (se detalla en la Fase 3)
 
 Cada escenario se prueba con una tarea con aviso a 2 o 3 minutos.
 
 | Escenario | Cómo provocarlo | Qué debe pasar |
 | --- | --- | --- |
-| App cerrada a la fuerza | `adb shell am force-stop com.ander1705.faro` | El aviso suena igual |
+| App cerrada a la fuerza | `adb shell am force-stop com.ander1705.faro` | Desde Android 15 el sistema borra los avisos de la app hasta que se vuelva a abrir (regla de Android, no de Faro). Al abrir Faro, los avisos se reprograman y suenan |
+| App cerrada desde recientes | Deslizarla fuera de la lista de apps recientes | El aviso suena igual |
 | Celular reiniciado | Reiniciar con avisos pendientes | Los avisos se reprograman solos y suenan |
 | Reposo profundo (Doze) | `adb shell dumpsys battery unplug` y luego `adb shell dumpsys deviceidle force-idle` (al terminar: `adb shell dumpsys deviceidle unforce` y `adb shell dumpsys battery reset`) | El aviso suena a la hora exacta |
 | Ahorro de batería | Activarlo en Ajustes | El aviso suena |

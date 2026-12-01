@@ -46,12 +46,14 @@ import { motion, space } from '../ui/theme/tokens';
 import { SwitchRow } from '../ui/components/SwitchRow';
 import { summarizeOffsets, formatOffset } from '../domain/scheduling/describe';
 import { DEFAULT_REMINDER_OFFSETS } from '../domain/scheduling/reminders';
+import { GlassPanel } from '../ui/components/GlassPanel';
+import { Icon } from '../ui/components/Icon';
 
 type Sheet = 'new' | 'postpone' | 'settings' | null;
 
 export default function HomeScreen() {
   const db = useSQLiteContext();
-  const { priority: priorityColors } = useTheme();
+  const { colors, priority: priorityColors } = useTheme();
   const {
     today,
     nowMinutes,
@@ -76,7 +78,8 @@ export default function HomeScreen() {
     errorMessage,
     clearError,
   } = useTasksStore();
-  const { themeMode, setThemeMode } = useSettingsStore();
+  const { themeMode, setThemeMode, notificationPermission, askNotificationPermission } =
+    useSettingsStore();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [title, setTitle] = useState('');
   const [selectedDay, setSelectedDay] = useState<'today' | 'tomorrow'>('today');
@@ -392,6 +395,30 @@ export default function HomeScreen() {
             onPress={() => setSheet('settings')}
           />
         </View>
+        {notificationPermission === 'denied' ||
+        notificationPermission === 'blocked' ||
+        notificationPermission === 'undetermined' ? (
+          <GlassPanel accessibilityRole="summary" style={styles.notificationNotice}>
+            <Icon name="notifications_off" color={colors.accentText} />
+            <View style={styles.notificationText}>
+              <FaroText variant="headline">
+                {notificationPermission === 'blocked'
+                  ? 'Faro no puede avisarte'
+                  : 'Activa los avisos'}
+              </FaroText>
+              <FaroText variant="footnote" tone="secondary">
+                {notificationPermission === 'blocked'
+                  ? 'Las notificaciones están apagadas. Actívalas en Ajustes.'
+                  : 'Así Faro te avisa antes de cada tarea.'}
+              </FaroText>
+            </View>
+            <Button
+              variant="ghost"
+              label="Activar"
+              onPress={() => void askNotificationPermission()}
+            />
+          </GlassPanel>
+        ) : null}
         {load.count > 0 ? (
           <FaroText
             variant="footnote"
@@ -685,6 +712,13 @@ const styles = StyleSheet.create({
   content: { flex: 1, gap: space.md, padding: space.md },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerText: { gap: space.xxs },
+  notificationNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    padding: space.md,
+  },
+  notificationText: { flex: 1, gap: space.xxs },
   section: { gap: space.sm, marginTop: space.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   taskGroup: { gap: space.xs },

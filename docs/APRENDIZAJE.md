@@ -82,6 +82,18 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 
 **Transacción**: un grupo de cambios que se aplica completo o no se aplica. Si una migración falla a la mitad, se deshace entera.
 
+**Canal de notificación**: en Android (8 en adelante), cada notificación pertenece a un canal con su importancia, sonido y vibración. El usuario puede silenciar cada canal por separado en los ajustes de la app. Faro tiene dos: "Avisos de tareas" y "Modo alarma". Una vez creado, la app ya no puede cambiar el sonido ni la vibración de un canal: para cambiarlos hay que crear uno con otro nombre interno.
+
+**Programador de avisos (reconciliación)**: en vez de programar y cancelar avisos a mano en cada pantalla, Faro calcula lo que debería estar programado, lo compara con lo que está programado (tabla `scheduled_alarms`) y corrige solo la diferencia. Es la misma idea con la que React actualiza la pantalla.
+
+**Tarea en segundo plano (headless)**: código JavaScript que Android ejecuta sin abrir la app. Faro la usa para atender "Hecho" y "Posponer" desde la notificación con la app cerrada. Debe definirse en el punto de entrada (`index.ts`), porque Android carga solo eso.
+
+**Punto de entrada**: el primer archivo que carga la app (`"main"` en `package.json`). Antes era el de Expo Router; ahora es `index.ts`, que define la tarea en segundo plano y luego carga Expo Router.
+
+**Idempotente**: que hacerlo dos veces da el mismo resultado que hacerlo una. Android puede entregar el mismo toque de un botón dos veces (a la tarea en segundo plano y a la app), así que "Hecho" y "Posponer" están hechos para tolerarlo.
+
+**setExactAndAllowWhileIdle y setAlarmClock**: dos formas de pedirle a Android que despierte la app a una hora exacta. La primera es la normal para avisos; algunos fabricantes la retrasan unos minutos para ahorrar batería. La segunda es la del despertador: nunca se retrasa, pero muestra el ícono de alarma en la barra de estado. Faro usa la segunda solo para el modo alarma.
+
 **zIndex**: orden de apilamiento. Entre dos elementos que se superponen, el de `zIndex` mayor queda encima y recibe los toques.
 
 **Relleno de datos (backfill)**: parte de una migración que llena la tabla nueva con datos para lo que ya existía. En la migración 3, cada tarea pendiente recibe los avisos por defecto (1 día, 1 h y 10 min).
@@ -159,6 +171,10 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 | 2026-11-30 | Versión web como aplicación de una sola página (`web.output: "single"`) | El renderizado en servidor no conoce el modo oscuro del sistema y dibujaba siempre el claro | `"server"` (para sitios web) |
 | 2026-11-30 | Cada aviso se guarda como "minutos antes de la tarea" en la tabla `reminders` (una fila por aviso) | Si la tarea se mueve, los avisos se mueven con ella sin recalcular nada; "a una hora exacta" se convierte a minutos antes (8:20 para una cita a las 8:50 = 30 min) | Guardar la hora exacta de cada aviso (se desfasa al mover la tarea) |
 | 2026-11-30 | Panel "Así te voy a avisar" con las horas exactas que calcula Faro | El usuario ve de antemano cuándo sonará cada aviso, y si alguno se movió por el horario silencioso; genera confianza | Mostrar solo "30 min antes" sin la hora real |
+| 2026-11-30 | Al abrir la app se cancelan y se reprograman todos los avisos; en cada cambio de tarea solo se corrige la diferencia | Android 15 borra las alarmas si el usuario fuerza la detención de la app; rehacer todo al abrir es barato (pocas decenas de avisos) y no deja huecos | Confiar en que lo programado sigue en el sistema |
+| 2026-11-30 | "Posponer 10 min" de la notificación pospone el aviso, no la tarea | Si el aviso es "1 día antes", mover la tarea 10 minutos no tendría sentido; el aviso vuelve en 10 minutos y la tarea sigue a su hora | Mover la tarea 10 minutos |
+| 2026-11-30 | Lo pospuesto no se mueve por el horario silencioso | El usuario lo pidió explícitamente hace un momento: está despierto | Moverlo al final del horario silencioso |
+| 2026-11-30 | Permiso de notificaciones al guardar la primera tarea con avisos, y aviso en Hoy si falta | Android recomienda pedirlo cuando el usuario entiende para qué es; si lo niega, la app explica qué pasa y cómo activarlo | Pedirlo apenas abre la app |
 | 2026-11-30 | Avisos por defecto 1 día, 1 h y 10 min, ya puestos en la captura rápida | Crear una tarea sigue siendo rápido y nadie se queda sin aviso por olvido; "Cambiar" los ajusta ahí mismo | Preguntar los avisos en cada tarea |
 
 ## Errores y aprendizajes
@@ -173,4 +189,7 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 - En el cálculo de avisos, un valor esperado de una prueba estaba mal calculado (se olvidó que el aviso insistente viene activado por defecto). La prueba falló, se revisó la regla y se encontró además un fallo de diseño: con solo "1 día antes", la insistencia molestaba el día anterior. La regla quedó así: la insistencia empieza a la hora de la tarea. Lección: una prueba que falla no siempre es un error del código; a veces revela un error en la regla. Por eso nunca se cambia una prueba solo para que pase.
 - En el detalle, la barra fija de abajo ("Hecho" / "Posponer") tenía `zIndex: 2` y tapaba los botones de las hojas inferiores. No se notaba porque las hojas anteriores eran bajitas; apareció con la hoja "Agregar aviso". Ahora la barra se esconde mientras hay una hoja abierta. Lección: un `zIndex` alto "por si acaso" termina tapando cosas que llegan después.
 - Al meter una transacción dentro de `createTask`, `duplicateTask` dejó de ser atómico (SQLite no permite una transacción dentro de otra, así que se quitó la de afuera). Si algo fallaba a mitad de la copia, quedaba una tarea duplicada a medias. Se separó una función interna sin transacción y cada operación pública abre la suya. Lección: "atómico" significa todo o nada; hay que pensar quién abre la transacción.
+- El cálculo de avisos de la 3.1 tenía dos errores que las pruebas no veían, porque todas usaban un "ahora" anterior a los avisos: la insistencia desaparecía al recalcular después del último aviso, y un aviso movido por el horario silencioso se perdía si se recalculaba después de su hora original. Se encontraron al diseñar el programador, que recalcula cada vez que se abre la app. Lección: probar también con "ahora" en medio de la secuencia, no solo antes.
+- La lista de pruebas decía que con la app cerrada a la fuerza el aviso suena igual. Desde Android 15 no es así: forzar la detención borra las alarmas hasta que la app se vuelva a abrir. Se corrigió la lista y Faro reprograma todo al abrir.
+- Algunas tildes quedaron dañadas en el código ("despu?s", "forÃ¡nea") y otras escritas como códigos (`é` en vez de "é"). Causa: la herramienta que editaba los archivos en Windows no siempre escribía en UTF-8. Las pruebas pasaban porque los daños estaban en nombres de pruebas y comentarios, y porque `'é'` y `'é'` son el mismo texto para JavaScript. Se repararon con un script y ahora se revisa en cada paso que no queden. Lección: que las pruebas pasen no garantiza que el código se pueda leer; también hay que mirarlo.
 - `.gitattributes` fija los finales de línea en LF. Sin él, git en Windows convierte los archivos a CRLF al sacarlos del repositorio y Prettier marca cada línea como error.

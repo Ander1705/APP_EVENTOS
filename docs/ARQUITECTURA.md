@@ -78,6 +78,37 @@ created_at  INTEGER            date         TEXT  'YYYY-MM-DD'         position 
 - "Vencida" y "ahora" no se guardan: se calculan comparando la fecha y la hora con el momento actual.
 - Los identificadores son UUID (`expo-crypto`), para que un respaldo o una sincronización futura no choque con otro dispositivo.
 
+## Avisos (versiones 3 y 4, Fase 3)
+
+```
+tasks                    reminders                     scheduled_alarms
+-----                    ---------                     ----------------
+id  <------------------  task_id                       key              TEXT (clave) 'idTarea|tipo|instante'
+snoozed_until (ms UTC)   offset_minutes  (minutos      notification_id  TEXT
+                                          antes)       task_id          TEXT (sin llave foránea)
+                                                       kind             aviso / alarma / insistente / pospuesto
+                                                       fire_at          INTEGER (ms UTC)
+```
+
+- `reminders` guarda cada aviso como minutos antes de la tarea (8:20 para una tarea a las 8:50 = 30). Si la tarea se mueve, los avisos se mueven con ella.
+- `scheduled_alarms` es la copia de lo que está programado en Android. No tiene llave foránea a propósito: si una tarea desaparece, su fila queda y el programador cancela ese aviso en el sistema.
+- `snoozed_until` es el instante de "Posponer 10 min". Se borra si cambian la fecha o la hora de la tarea.
+
+Flujo de un aviso:
+
+```
+cambio en una tarea ──> refresh del estado ──> syncReminders (en cola, uno a la vez)
+                                                   │
+       tareas pendientes de la ventana ──> computeReminders (puro) ──> lo que debería estar
+                                                   │
+                         scheduled_alarms ──> diffSchedule ──> cancelar lo que sobra
+                                                           └─> programar lo que falta (expo-notifications)
+
+toque de "Hecho" o "Posponer" ──> app abierta: escuchador en _layout
+                              └─> app cerrada: tarea en segundo plano (index.ts)
+                                  ──> handleNotificationAction ──> syncReminders
+```
+
 ## Modelo de datos completo (por fases)
 
 Las tablas que faltan se agregan con su migración en la fase que las usa.

@@ -12,6 +12,7 @@ import type {
   ReminderSettings,
 } from '../../domain/scheduling/reminders';
 import type { Db } from '../../data/database';
+import type { Task } from '../../domain/types';
 import { completeTask, getTask, listPendingBetween, snoozeTask } from '../../data/tasks';
 import { listReminderOffsets } from '../../data/reminders';
 
@@ -44,17 +45,11 @@ export async function syncReminders(
     addDays(today, settings.windowDays + 2),
   );
   const desired: PlannedNotification[] = [];
-  const taskById = new Map();
+  const taskById = new Map<string, Task>();
   for (const task of tasks) {
     const reminderOffsets = await listReminderOffsets(db, task.id);
     taskById.set(task.id, task);
-    desired.push(
-      ...computeReminders(
-        { ...task, reminderOffsets, snoozedUntil: task.snoozedUntil },
-        settings,
-        now,
-      ),
-    );
+    desired.push(...computeReminders({ ...task, reminderOffsets }, settings, now));
   }
   const scheduled = await db.getAllAsync<{ key: string; notification_id: string }>(
     'SELECT key, notification_id FROM scheduled_alarms',

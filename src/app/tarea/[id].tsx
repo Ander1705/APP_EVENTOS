@@ -73,8 +73,9 @@ const colorNames: Record<CategoryColorKey, string> = {
 };
 
 export default function TaskDetailScreen() {
-  const { id: rawId } = useLocalSearchParams<{ id: string }>();
+  const { id: rawId, accion: rawAction } = useLocalSearchParams<{ id: string; accion?: string }>();
   const id = Array.isArray(rawId) ? rawId[0] : rawId;
+  const action = Array.isArray(rawAction) ? rawAction[0] : rawAction;
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { colors, scheme } = useTheme();
@@ -96,6 +97,7 @@ export default function TaskDetailScreen() {
   const [adding, setAdding] = useState(false);
   const [step, setStep] = useState('');
   const stepInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const handledReprogramAction = useRef(false);
   const [note, setNote] = useState('');
   const [categoryName, setCategoryName] = useState('');
   const [categoryError, setCategoryError] = useState<string>();
@@ -128,6 +130,17 @@ export default function TaskDetailScreen() {
       void load();
     }, [load]),
   );
+  useEffect(() => {
+    if (
+      loaded &&
+      task?.status === 'pendiente' &&
+      action === 'reprogramar' &&
+      !handledReprogramAction.current
+    ) {
+      handledReprogramAction.current = true;
+      setSheet('postpone');
+    }
+  }, [action, loaded, task?.status]);
   const savePatch = useCallback(
     async (patch: TaskPatch) => {
       if (!task) return;

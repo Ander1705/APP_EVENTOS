@@ -1,5 +1,11 @@
 import { Suspense, useEffect } from 'react';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider as RouterThemeProvider } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  router,
+  Stack,
+  ThemeProvider as RouterThemeProvider,
+} from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import * as SplashScreen from 'expo-splash-screen';
@@ -7,6 +13,11 @@ import { useFaroFonts } from '../ui/theme/fonts';
 import { ThemeProvider, useTheme } from '../ui/theme/ThemeProvider';
 import { DATABASE_NAME, migrate } from '../data/database';
 import { useSettingsStore } from '../features/settings/store';
+import { AppState } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { requestReminderSync, respondToNotification } from '../features/reminders';
+import { setupNotifications } from '../services/notifications';
+import { useTasksStore } from '../features/tasks/store';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -28,9 +39,47 @@ function AppTheme() {
   }, [db, load]);
   return (
     <ThemeProvider mode={themeMode}>
+      <ReminderBridge />
       <Navigation />
     </ThemeProvider>
   );
+}
+
+function ReminderBridge() {
+  const db = useSQLiteContext();
+  const loadNotificationPermission = useSettingsStore((state) => state.loadNotificationPermission);
+  const response = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    void (async () => {
+      await setupNotifications();
+      await requestReminderSync(db, true);
+      await loadNotificationPermission();
+    })();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void requestReminderSync(db);
+        void loadNotificationPermission();
+      }
+    });
+    return () => subscription.remove();
+  }, [db, loadNotificationPermission]);
+  useEffect(() => {
+    if (!response) return;
+    void (async () => {
+      const target = await respondToNotification(db, response);
+      Notifications.clearLastNotificationResponse();
+      await useTasksStore.getState().refresh(db);
+      if (target) {
+        router.push({
+          pathname: '/tarea/[id]',
+          params: target.reprogramar
+            ? { id: target.taskId, accion: 'reprogramar' }
+            : { id: target.taskId },
+        });
+      }
+    })();
+  }, [db, response]);
+  return null;
 }
 
 export default function RootLayout() {
