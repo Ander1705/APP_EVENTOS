@@ -158,8 +158,12 @@ export const motion = {
 } as const;
 export const opacity = { disabled: 0.35 } as const;
 export const touch = { minTarget: 48 } as const;
-export const shadow = { fab: '0px 8px 24px rgba(0,0,0,0.45)' } as const;
+export const shadow = {
+  fab: '0px 8px 24px rgba(0,0,0,0.45)',
+  ledCell: '0px 0px 12px rgba(255,59,47,0.6)',
+} as const;
 export const dimensions = {
+  tabBarHeight: 64,
   buttonLarge: 56,
   fab: 60,
   iconDefault: 24,

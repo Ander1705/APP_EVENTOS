@@ -45,7 +45,7 @@ export function Fab({
         animated,
         {
           right: space.md,
-          bottom: space.xl + insets.bottom,
+          bottom: dimensions.tabBarHeight + space.sm + insets.bottom,
           backgroundColor: colors.accent,
           boxShadow: shadow.fab,
         },

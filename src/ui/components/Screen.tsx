@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useTheme } from '../theme/ThemeProvider';
 import { dimensions, space } from '../theme/tokens';
@@ -23,6 +23,7 @@ export function Screen({
   modalOpen = false,
 }: PropsWithChildren<{ scroll?: boolean; overlay?: ReactNode; modalOpen?: boolean }>) {
   const { colors, scheme } = useTheme();
+  const insets = useSafeAreaInsets();
   const target = useRef<ComponentRef<typeof View>>(null);
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
@@ -41,7 +42,10 @@ export function Screen({
               <ScrollView
                 contentContainerStyle={[
                   styles.scrollContent,
-                  { padding: space.md, paddingBottom: dimensions.scrollBottom },
+                  {
+                    padding: space.md,
+                    paddingBottom: dimensions.tabBarHeight + insets.bottom + space.md,
+                  },
                 ]}>
                 {children}
               </ScrollView>

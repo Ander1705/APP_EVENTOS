@@ -16,7 +16,12 @@ export type IconName =
   | 'notifications_off'
   | 'remove'
   | 'help'
-  | 'chevron_right';
+  | 'chevron_right'
+  | 'chevron_left'
+  | 'today'
+  | 'view_week'
+  | 'calendar_month'
+  | 'history';
 export function Icon({
   name,
   size = dimensions.iconDefault,
