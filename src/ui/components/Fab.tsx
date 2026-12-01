@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -47,7 +47,8 @@ export function Fab({
           right: space.md,
           bottom: dimensions.tabBarHeight + space.sm + insets.bottom,
           backgroundColor: colors.accent,
-          boxShadow: shadow.fab,
+          // En Android, boxShadow se recortaba en un cuadrado; ahí basta la sombra nativa (elevation).
+          boxShadow: Platform.OS === 'android' ? undefined : shadow.fab,
         },
       ]}>
       <Icon name="add" color={colors.onAccent} />
