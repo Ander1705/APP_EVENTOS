@@ -69,13 +69,11 @@
   },
   "jest": {
     "preset": "jest-expo",
-    "setupFiles": [
-      "<rootDir>/jest.setup.ts"
-    ],
     "testMatch": [
       "**/*.test.ts",
       "**/*.test.tsx"
-    ]
+    ],
+    "globalSetup": "<rootDir>/jest.global-setup.js"
   },
   "private": true
 }
