@@ -14,6 +14,7 @@ export type Preferences = {
   discipline: { goal: number; percent: number };
   manualChecks: { autostart: boolean; lockRecents: boolean };
   calendar: { enabled: boolean; calendarId: string | null };
+  quickAdd: boolean;
 };
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -28,6 +29,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   discipline: { goal: 3, percent: 80 },
   manualChecks: { autostart: false, lockRecents: false },
   calendar: { enabled: false, calendarId: null },
+  quickAdd: false,
 };
 
 export function validatePreferences(p: Preferences): void {

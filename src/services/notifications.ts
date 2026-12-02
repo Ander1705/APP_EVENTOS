@@ -14,6 +14,10 @@ export const ACTIONS = {
   reprogramar: 'reprogramar',
 } as const;
 
+// Notificación fija para anotar tareas rápido.
+export const QUICK_ADD_ID = 'nueva-tarea';
+const QUICK_ADD_CATEGORY = 'acceso';
+
 export type NotificationPermission = 'granted' | 'undetermined' | 'denied' | 'blocked';
 
 export const notifier: Notifier = {
@@ -85,6 +89,18 @@ export async function setupNotifications(): Promise<void> {
     importance: AndroidImportance.DEFAULT,
     lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
   });
+  await Notifications.setNotificationChannelAsync('acceso', {
+    name: 'Acceso rápido',
+    description: 'Notificación fija para anotar tareas',
+    importance: AndroidImportance.LOW,
+    sound: null,
+    enableVibrate: false,
+    showBadge: false,
+    lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+  });
+  await Notifications.setNotificationCategoryAsync(QUICK_ADD_CATEGORY, [
+    { identifier: 'nueva', buttonTitle: '+ Nueva tarea', options: { opensAppToForeground: true } },
+  ]);
   // El canal del paso 3.3 ahora lo maneja el módulo nativo.
   await Notifications.deleteNotificationChannelAsync('alarmas');
   await Notifications.setNotificationCategoryAsync(CATEGORY_ID, [
@@ -100,6 +116,27 @@ export async function setupNotifications(): Promise<void> {
       options: { opensAppToForeground: true },
     },
   ]);
+}
+
+/**
+ * Muestra u oculta la notificación fija. Desde Android 14 el usuario puede deslizarla igual;
+ * por eso se vuelve a mostrar cada vez que se abre Faro.
+ */
+export async function showQuickAdd(show: boolean): Promise<void> {
+  if (Platform.OS === 'web') return;
+  if (!show) return Notifications.dismissNotificationAsync(QUICK_ADD_ID);
+  await Notifications.scheduleNotificationAsync({
+    identifier: QUICK_ADD_ID,
+    content: {
+      title: 'Anota una tarea',
+      body: 'Toca aquí para escribirla sin buscar Faro.',
+      sticky: true,
+      autoDismiss: false,
+      categoryIdentifier: QUICK_ADD_CATEGORY,
+      priority: Notifications.AndroidNotificationPriority.LOW,
+    },
+    trigger: { channelId: 'acceso' },
+  });
 }
 
 export const canUseFullScreenIntent = (): boolean => TaskAlarms.canUseFullScreenIntent();

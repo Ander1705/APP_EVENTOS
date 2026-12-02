@@ -1,5 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { router, useFocusEffect, type Href } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
@@ -128,6 +128,13 @@ export default function HomeScreen() {
     setFormError(undefined);
     setSheet('new');
   };
+  // Llega desde la notificación fija "+ Nueva tarea" con un valor distinto en cada toque.
+  const { nueva } = useLocalSearchParams<{ nueva?: string }>();
+  const [handledNueva, setHandledNueva] = useState<string>();
+  if (nueva && nueva !== handledNueva) {
+    setHandledNueva(nueva);
+    openNew();
+  }
   const next = getNextTask(todayTasks);
   const load = dayLoad(todayTasks);
   const turns = assignTurns(todayTasks);

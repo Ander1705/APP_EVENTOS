@@ -21,6 +21,7 @@ import { Snackbar } from '../ui/components/Snackbar';
 import { listTemplates } from '../data/templates';
 import { CalendarSettings } from '../features/calendar/CalendarSettings';
 import { calendarSupported } from '../services/calendar';
+import { showQuickAdd } from '../services/notifications';
 
 export default function SettingsScreen() {
   const db = useSQLiteContext();
@@ -49,7 +50,8 @@ export default function SettingsScreen() {
     ['light', 'Claro'],
     ['dark', 'Oscuro'],
   ] as const;
-  const update = (key: keyof typeof p, value: object) => patch({ [key]: { ...p[key], ...value } });
+  const update = (key: Exclude<keyof typeof p, 'quickAdd'>, value: object) =>
+    patch({ [key]: { ...p[key], ...value } });
   return (
     <Screen
       scroll
@@ -278,6 +280,20 @@ export default function SettingsScreen() {
       {calendarSupported ? (
         <Section title="Calendario">
           <CalendarSettings />
+        </Section>
+      ) : null}
+      {calendarSupported ? (
+        <Section title="Acceso rápido">
+          <SwitchRow
+            bare
+            title="Notificación fija para anotar"
+            description="Un botón en tus notificaciones para crear tareas sin buscar Faro."
+            value={p.quickAdd}
+            onValueChange={(quickAdd) => {
+              patch({ quickAdd });
+              void showQuickAdd(quickAdd);
+            }}
+          />
         </Section>
       ) : null}
       <Section title="Apariencia">

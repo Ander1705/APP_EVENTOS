@@ -4,6 +4,7 @@ import {
   DEFAULT_ACTION_IDENTIFIER,
   dismissNotification,
   notifier,
+  QUICK_ADD_ID,
 } from '../../services/notifications';
 import type { NotificationResponse } from '../../services/notifications';
 import { handleNotificationAction, resyncAll, runExclusive, syncReminders } from './scheduler';
@@ -31,8 +32,9 @@ const handledResponses = new Set<string>();
 export async function respondToNotification(
   db: Db,
   response: NotificationResponse,
-): Promise<{ taskId: string; reprogramar: boolean } | null> {
+): Promise<{ taskId: string; reprogramar: boolean } | { nueva: true } | null> {
   const { request } = response.notification;
+  if (request.identifier === QUICK_ADD_ID) return { nueva: true };
   if (request.identifier.startsWith('resumen|')) return null;
   const key = `${request.identifier}|${response.actionIdentifier}|${response.notification.date}`;
   if (handledResponses.has(key)) return null;

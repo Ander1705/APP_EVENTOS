@@ -3,6 +3,7 @@ import {
   DarkTheme,
   DefaultTheme,
   router,
+  type Href,
   Stack,
   ThemeProvider as RouterThemeProvider,
 } from 'expo-router';
@@ -21,11 +22,12 @@ import {
   respondToNotification,
 } from '../features/reminders';
 import { registerDailyRefresh } from '../features/reminders/backgroundTask';
-import { setupNotifications } from '../services/notifications';
+import { setupNotifications, showQuickAdd } from '../services/notifications';
 import { useLastNotificationResponse } from '../services/useLastNotificationResponse';
 import { useTasksStore } from '../features/tasks/store';
 import { TaskAlarms } from '../../modules/task-alarms';
 import { listPhotoUris } from '../data/attachments';
+import { getPreferences } from '../data/preferences';
 import { deleteOrphanPhotos } from '../services/photos';
 
 void SplashScreen.preventAutoHideAsync();
@@ -78,6 +80,8 @@ function ReminderBridge() {
       await loadNotificationPermission();
       await refreshHealth();
       await useTasksStore.getState().refresh(db);
+      // Se lee de la base: las preferencias del estado pueden no haber cargado todavía.
+      await showQuickAdd((await getPreferences(db)).quickAdd);
     })();
     const actionsSubscription = TaskAlarms.addActionsListener(() => {
       void applyActionsAndRefresh();
@@ -103,7 +107,8 @@ function ReminderBridge() {
       const target = await respondToNotification(db, response);
       if (Platform.OS !== 'web') Notifications.clearLastNotificationResponse();
       await useTasksStore.getState().refresh(db);
-      if (target) {
+      if (target && 'nueva' in target) router.navigate(`/?nueva=${Date.now()}` as Href);
+      else if (target) {
         router.push({
           pathname: '/tarea/[id]',
           params: target.reprogramar
