@@ -7,6 +7,7 @@ import { DEFAULT_TIMEZONE, formatShortDate, formatTime12, toLocalParts } from '.
 import { normalizeText, searchTasks, type SearchStatus } from '../domain/search';
 import type { Priority, Task } from '../domain/types';
 import { useTasksStore } from '../features/tasks/store';
+import { Button } from '../ui/components/Button';
 import { Chip } from '../ui/components/Chip';
 import { FaroText } from '../ui/components/FaroText';
 import { IconButton } from '../ui/components/IconButton';
@@ -14,7 +15,7 @@ import { Screen } from '../ui/components/Screen';
 import { TaskTicket } from '../ui/components/TaskTicket';
 import { TextField } from '../ui/components/TextField';
 import { useTheme } from '../ui/theme/ThemeProvider';
-import { category as categoryTokens, space } from '../ui/theme/tokens';
+import { category as categoryTokens, rhythm, space } from '../ui/theme/tokens';
 
 const STATUS_OPTIONS: { value: SearchStatus; label: string }[] = [
   { value: 'pendiente', label: 'Pendientes' },
@@ -95,6 +96,9 @@ export default function SearchScreen() {
         </View>
 
         <View style={styles.filters}>
+          <FaroText variant="footnote" tone="secondary">
+            Estado
+          </FaroText>
           <View style={styles.chipRow}>
             {STATUS_OPTIONS.map((option) => (
               <Chip
@@ -105,6 +109,11 @@ export default function SearchScreen() {
               />
             ))}
           </View>
+          {categories.length > 0 ? (
+            <FaroText variant="footnote" tone="secondary" style={styles.groupLabel}>
+              Categoría
+            </FaroText>
+          ) : null}
           {categories.length > 0 ? (
             <View style={styles.chipRow}>
               {categories.map((category) => (
@@ -118,6 +127,9 @@ export default function SearchScreen() {
               ))}
             </View>
           ) : null}
+          <FaroText variant="footnote" tone="secondary" style={styles.groupLabel}>
+            Prioridad
+          </FaroText>
           <View style={styles.chipRow}>
             {PRIORITY_OPTIONS.map((option) => (
               <Chip
@@ -128,6 +140,21 @@ export default function SearchScreen() {
               />
             ))}
           </View>
+          {hasText || hasFilters ? (
+            <View style={styles.clear}>
+              <Button
+                variant="ghost"
+                label="Limpiar"
+                accessibilityLabel="Limpiar búsqueda y filtros"
+                onPress={() => {
+                  setText('');
+                  setStatuses([]);
+                  setCategoryIds([]);
+                  setPriorities([]);
+                }}
+              />
+            </View>
+          ) : null}
         </View>
 
         {!hasText && !hasFilters ? (
@@ -176,11 +203,13 @@ export default function SearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: space.md },
+  content: { gap: rhythm.section, paddingTop: rhythm.screenTop },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   backButton: { flexShrink: 0 },
   searchField: { flex: 1, minWidth: 0 },
-  filters: { gap: space.xs },
+  filters: { gap: rhythm.labelToContent },
+  groupLabel: { marginTop: space.xs },
+  clear: { alignSelf: 'flex-end' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   results: { gap: space.sm },
   empty: { paddingVertical: space.xl, alignItems: 'center' },

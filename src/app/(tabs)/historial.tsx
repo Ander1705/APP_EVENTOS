@@ -13,7 +13,7 @@ import { FaroText } from '../../ui/components/FaroText';
 import { PlanningTask } from '../../ui/components/PlanningTask';
 import { Screen } from '../../ui/components/Screen';
 import { Snackbar } from '../../ui/components/Snackbar';
-import { space } from '../../ui/theme/tokens';
+import { rhythm, space } from '../../ui/theme/tokens';
 
 type Status = 'hecha' | 'cancelada';
 export default function HistoryScreen() {
@@ -105,7 +105,7 @@ export default function HistoryScreen() {
           <Snackbar message={notice.message} onHide={clearNotice} visibleKey={notice.key} />
         ) : null
       }>
-      <FaroText variant="largeTitle" accessibilityRole="header">
+      <FaroText variant="largeTitle" accessibilityRole="header" style={styles.title}>
         Historial
       </FaroText>
       <View style={styles.selector}>
@@ -171,9 +171,15 @@ export default function HistoryScreen() {
   );
 }
 const styles = StyleSheet.create({
-  selector: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  title: { paddingTop: rhythm.screenTop, marginBottom: rhythm.headerToContent },
+  selector: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.xs,
+    marginBottom: rhythm.section,
+  },
   clearAll: { alignSelf: 'flex-end' },
-  group: { gap: space.xs },
+  group: { gap: rhythm.labelToContent, marginBottom: rhythm.section },
   // Restaurar y Eliminar van debajo de la ficha: a la derecha apretaban el título con letra grande.
   row: { gap: space.xxs },
   ticket: { minWidth: 0 },

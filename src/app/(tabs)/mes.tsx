@@ -16,7 +16,7 @@ import { LedDisplay } from '../../ui/components/LedDisplay';
 import { PlanningTask } from '../../ui/components/PlanningTask';
 import { Screen } from '../../ui/components/Screen';
 import { useTheme } from '../../ui/theme/ThemeProvider';
-import { dimensions, radius, shadow, space } from '../../ui/theme/tokens';
+import { dimensions, radius, rhythm, shadow, space } from '../../ui/theme/tokens';
 
 const monthNames = [
   'Enero',
@@ -178,7 +178,7 @@ export default function MonthScreen() {
         meta={`Mejor racha: ${streak.best} · Meta: ${preferences.discipline.goal} ${preferences.discipline.goal === 1 ? 'tarea' : 'tareas'} y el ${preferences.discipline.percent}% de lo planeado`}
       />
       <View
-        style={styles.week}
+        style={[styles.week, styles.weekdayRow]}
         importantForAccessibility="no-hide-descendants"
         accessibilityElementsHidden>
         {weekdays.map((day, index) => (
@@ -284,9 +284,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.sm,
+    paddingTop: rhythm.screenTop,
+    marginBottom: rhythm.headerToContent,
   },
   controls: { flexDirection: 'row', gap: space.xs },
   week: { flexDirection: 'row', gap: space.xxs, marginBottom: space.xxs },
+  weekdayRow: { marginTop: rhythm.section },
   weekday: { flex: 1, textAlign: 'center', paddingVertical: space.xs },
   cell: { flex: 1, minWidth: 0, aspectRatio: 1 },
   day: { borderRadius: radius.sm, padding: space.xxs, justifyContent: 'space-between' },
@@ -297,7 +300,13 @@ const styles = StyleSheet.create({
     height: dimensions.priorityDotSize,
     borderRadius: radius.pill,
   },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
+  legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.sm,
+    alignItems: 'center',
+    marginTop: space.md,
+  },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xxs },
   legendSquare: { width: 12, height: 12, borderWidth: 1, borderRadius: 3 },
   sheetSummary: { gap: space.xxs },

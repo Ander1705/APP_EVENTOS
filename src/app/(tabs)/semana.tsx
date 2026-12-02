@@ -22,7 +22,7 @@ import { IconButton } from '../../ui/components/IconButton';
 import { PlanningTask } from '../../ui/components/PlanningTask';
 import { Screen } from '../../ui/components/Screen';
 import { useTheme } from '../../ui/theme/ThemeProvider';
-import { radius, space } from '../../ui/theme/tokens';
+import { radius, rhythm, space } from '../../ui/theme/tokens';
 
 const names = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
 function monday(date: LocalDate) {
@@ -192,7 +192,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.sm,
-    marginBottom: space.md,
+    paddingTop: rhythm.screenTop,
+    marginBottom: rhythm.headerToContent,
   },
   controls: { flexDirection: 'row', gap: space.xs },
   days: { flexDirection: 'row', gap: space.xxs },
@@ -210,6 +211,13 @@ const styles = StyleSheet.create({
   loadTrack: { height: 4, width: '100%', borderRadius: radius.pill, overflow: 'hidden' },
   loadFill: { height: '100%' },
   mark: { width: 10, height: 10, borderRadius: 2 },
-  dayHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  dayHeading: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: space.sm,
+    marginTop: rhythm.section,
+    marginBottom: rhythm.labelToContent,
+  },
   copy: { flex: 1, minWidth: 0, gap: space.xxs },
 });

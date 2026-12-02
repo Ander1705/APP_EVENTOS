@@ -11,7 +11,7 @@ import { BlurTargetView } from 'expo-blur';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useTheme } from '../theme/ThemeProvider';
-import { dimensions, space } from '../theme/tokens';
+import { dimensions, rhythm, space } from '../theme/tokens';
 
 export const BlurTargetContext = createContext<RefObject<ComponentRef<typeof View> | null> | null>(
   null,
@@ -40,11 +40,15 @@ export function Screen({
           <SafeAreaView edges={['top']} style={styles.root}>
             {scroll ? (
               <ScrollView
+                // Con el teclado abierto, el primer toque debe llegar al botón y no solo cerrar el teclado.
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
                 contentContainerStyle={[
                   styles.scrollContent,
                   {
                     padding: space.md,
-                    paddingBottom: dimensions.tabBarHeight + insets.bottom + space.md,
+                    paddingBottom:
+                      dimensions.tabBarHeight + insets.bottom + dimensions.fab + rhythm.fabGap,
                   },
                 ]}>
                 {children}

@@ -101,6 +101,14 @@ export const category = {
   },
 } as const;
 export const space = { xxs: 4, xs: 8, sm: 12, md: 16, lg: 20, xl: 24, xxl: 32, xxxl: 40 } as const;
+// Separaciones verticales estándar de las pantallas: así ningún bloque queda pegado a otro.
+export const rhythm = {
+  screenTop: space.md,
+  headerToContent: space.lg,
+  section: space.xl,
+  labelToContent: space.xs,
+  fabGap: space.lg,
+} as const;
 export const radius = { sm: 8, md: 12, lg: 16, xl: 20, pill: 999 } as const;
 export const font = {
   regular: 'Geist_400Regular',

@@ -8,7 +8,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptic } from '../haptics';
 import { useTheme } from '../theme/ThemeProvider';
-import { dimensions, motion, radius, shadow, space } from '../theme/tokens';
+import { dimensions, motion, radius, rhythm, shadow, space } from '../theme/tokens';
 import { Icon } from './Icon';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -45,7 +45,7 @@ export function Fab({
         animated,
         {
           right: space.md,
-          bottom: dimensions.tabBarHeight + space.sm + insets.bottom,
+          bottom: insets.bottom + space.sm + dimensions.tabBarHeight + rhythm.fabGap,
           backgroundColor: colors.accent,
           // En Android, boxShadow se recortaba en un cuadrado; ahí basta la sombra nativa (elevation).
           boxShadow: Platform.OS === 'android' ? undefined : shadow.fab,
