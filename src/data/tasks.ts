@@ -1,3 +1,4 @@
+import { DEFAULT_TIMEZONE } from '../domain/day';
 import { randomUUID } from 'expo-crypto';
 import type {
   LocalDate,
@@ -79,7 +80,7 @@ export async function insertTask(
   input: NewTaskInput,
   now: number,
   newId: () => string,
-  timezone = 'America/Bogota',
+  timezone = DEFAULT_TIMEZONE,
 ): Promise<Task> {
   const fields = validateTaskFields(input);
   const task: Task = {

@@ -36,7 +36,21 @@ export function suggestTimes(nowMinutes: number): LocalTime[] {
 }
 
 export const TOMORROW_SUGGESTED_TIMES: LocalTime[] = ['08:00', '12:00', '18:00'];
-export const DEFAULT_TIMEZONE = 'America/Bogota';
+const FALLBACK_TIMEZONE = 'America/Bogota';
+
+function deviceTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || FALLBACK_TIMEZONE;
+  } catch {
+    return FALLBACK_TIMEZONE;
+  }
+}
+
+/**
+ * Zona del celular al abrir Faro (versión global). Cada tarea guarda la zona en que se creó.
+ * shortcut: si cambias de zona con Faro abierta, se toma la nueva al volver a abrirla.
+ */
+export const DEFAULT_TIMEZONE = deviceTimeZone();
 export const ESTIMATE_OPTIONS = [null, 30, 60, 120] as const;
 
 const shortDays = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
