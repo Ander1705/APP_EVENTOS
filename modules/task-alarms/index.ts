@@ -25,6 +25,7 @@ type NativeTaskAlarms = EventEmitter<{ onActionsAvailable: () => void }> & {
   openFullScreenIntentSettings(): void;
   isIgnoringBatteryOptimizations(): boolean;
   requestIgnoreBatteryOptimizations(): void;
+  updateWidget(json: string): void;
   getBrand(): { brand: string; manufacturer: string };
   openBrandSettings(kind: 'autostart' | 'background'): void;
   getAlarmVolume(): { current: number; max: number };
@@ -45,6 +46,7 @@ export const TaskAlarms = {
   isIgnoringBatteryOptimizations: (): boolean =>
     nativeModule?.isIgnoringBatteryOptimizations() ?? true,
   requestIgnoreBatteryOptimizations: (): void => nativeModule?.requestIgnoreBatteryOptimizations(),
+  updateWidget: (json: string): void => nativeModule?.updateWidget(json),
   getBrand: (): { brand: string; manufacturer: string } =>
     nativeModule?.getBrand() ?? { brand: '', manufacturer: '' },
   openBrandSettings: (kind: 'autostart' | 'background'): void =>

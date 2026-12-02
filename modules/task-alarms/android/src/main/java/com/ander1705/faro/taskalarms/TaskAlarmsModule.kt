@@ -105,6 +105,9 @@ class TaskAlarmsModule : Module() {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       }
     }
+    Function("updateWidget") { json: String ->
+      TodayWidget.save(context, json)
+    }
     Function("getBrand") {
       mapOf("brand" to Build.BRAND, "manufacturer" to Build.MANUFACTURER)
     }

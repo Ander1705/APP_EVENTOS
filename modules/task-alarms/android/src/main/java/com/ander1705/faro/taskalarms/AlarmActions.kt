@@ -8,6 +8,7 @@ object AlarmActions {
     val alarm = AlarmStore.getRinging(context, id) ?: return
     AlarmNotifier.stopRinging(context, id)
     AlarmStore.addAction(context, "hecho", alarm.taskId, System.currentTimeMillis())
+    TodayWidget.remove(context, alarm.taskId)
     TaskAlarmsModule.emitActionsAvailable()
   }
 

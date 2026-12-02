@@ -36,6 +36,7 @@ import { setReminderOffsets } from '../../data/reminders';
 import { applyTemplate as createFromTemplate } from '../../data/templates';
 import { requestReminderSync } from '../reminders';
 import { requestCalendarSync } from '../calendar';
+import { requestWidgetUpdate } from '../widget';
 import { runExclusive } from '../reminders/scheduler';
 import { useSettingsStore } from '../settings/store';
 
@@ -126,6 +127,7 @@ export const useTasksStore = create<TasksState>((set, get) => {
     );
     // Si falla (por ejemplo, quitaste el permiso), se reintenta en el próximo cambio.
     void requestCalendarSync(db).catch(() => undefined);
+    void requestWidgetUpdate(db).catch(() => undefined);
   };
   return {
     today: null,

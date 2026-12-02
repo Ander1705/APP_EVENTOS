@@ -51,6 +51,7 @@ class AlarmActivity : Activity() {
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     setContentView(R.layout.faro_alarm_activity)
     registerClose()
+    blockBack()
     loadAlarm(intent)
     startGlow()
   }
@@ -71,7 +72,8 @@ class AlarmActivity : Activity() {
     findViewById<TextView>(R.id.alarm_kicker).text = "MODO ALARMA"
     findViewById<TextView>(R.id.alarm_title).text = current.title
     findViewById<TextView>(R.id.alarm_body).text = current.body
-    findViewById<TextView>(R.id.alarm_title).announceForAccessibility("Alarma: ${current.title}")
+    // TalkBack lee el título de la ventana al abrirse (reemplaza a announceForAccessibility).
+    title = "Alarma: ${current.title}"
     findViewById<Button>(R.id.alarm_done).setOnClickListener {
       AlarmActions.done(this, current.id)
       finish()
@@ -119,6 +121,15 @@ class AlarmActivity : Activity() {
     receiverRegistered = true
   }
 
+  // Atrás no cierra la alarma: en Android 13+ con el despachador nuevo; antes, con onBackPressed.
+  private fun blockBack() {
+    if (Build.VERSION.SDK_INT >= 33) {
+      onBackInvokedDispatcher.registerOnBackInvokedCallback(
+        android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+      ) {}
+    }
+  }
+
   override fun onResume() {
     super.onResume()
     updateClock()
@@ -137,6 +148,6 @@ class AlarmActivity : Activity() {
     super.onDestroy()
   }
 
-  @Suppress("DEPRECATION")
+  @Deprecated("Solo para Android 12 y anteriores; en 13+ lo maneja blockBack()")
   override fun onBackPressed() {}
 }

@@ -90,6 +90,8 @@ class AlarmSoundService : Service() {
         target.vibrate(VibrationEffect.createWaveform(pattern, 0), vibrationAttributes)
       }
     } else if (Build.VERSION.SDK_INT >= 26) {
+      // Antes de Android 13 la única forma de marcar la vibración como de alarma es con AudioAttributes.
+      @Suppress("DEPRECATION")
       if (target.hasAmplitudeControl()) {
         target.vibrate(VibrationEffect.createWaveform(pattern, intArrayOf(0, 255, 0, 255, 0), 0), attributes)
       } else {

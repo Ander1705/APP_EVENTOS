@@ -7,12 +7,19 @@
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
   <application>
-    <activity android:name=".AlarmActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:launchMode="singleInstance" android:excludeFromRecents="true" android:taskAffinity="" android:screenOrientation="portrait" android:theme="@style/FaroAlarmTheme" />
-    <service android:name=".AlarmSoundService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
-    <receiver android:name=".AlarmReceiver" android:exported="false" />
-    <receiver android:name=".ActionReceiver" android:exported="false" />
-    <receiver android:name=".BootReceiver" android:exported="true">
+    <activity android:name=".AlarmActivity" android:directBootAware="true" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:launchMode="singleInstance" android:excludeFromRecents="true" android:taskAffinity="" android:screenOrientation="portrait" android:theme="@style/FaroAlarmTheme" />
+    <service android:name=".AlarmSoundService" android:directBootAware="true" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+    <receiver android:name=".AlarmReceiver" android:directBootAware="true" android:exported="false" />
+    <receiver android:name=".ActionReceiver" android:directBootAware="true" android:exported="false" />
+    <receiver android:name=".TodayWidgetProvider" android:exported="false" android:label="@string/faro_widget_label">
       <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/faro_widget_info" />
+    </receiver>
+    <receiver android:name=".BootReceiver" android:directBootAware="true" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
         <action android:name="android.intent.action.BOOT_COMPLETED" />
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
       </intent-filter>

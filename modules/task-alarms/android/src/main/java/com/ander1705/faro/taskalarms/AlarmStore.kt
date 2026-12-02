@@ -1,6 +1,8 @@
 package com.ander1705.faro.taskalarms
 
 import android.content.Context
+import android.content.SharedPreferences
+import android.os.UserManager
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -24,7 +26,22 @@ object AlarmStore {
   private const val RINGING = "ringing"
   private const val ACTIONS = "actions"
 
-  private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+  @Volatile private var migrated = false
+
+  // Almacenamiento "protegido por dispositivo": se puede leer después de reiniciar aunque el
+  // celular no se haya desbloqueado. Así las alarmas vuelven a programarse y suenan igual.
+  private fun prefs(context: Context): SharedPreferences {
+    val storage = context.createDeviceProtectedStorageContext()
+    if (!migrated) {
+      val users = context.getSystemService(Context.USER_SERVICE) as UserManager
+      // Mueve una sola vez los datos guardados por versiones anteriores de Faro.
+      if (users.isUserUnlocked) {
+        storage.moveSharedPreferencesFrom(context, PREFS)
+        migrated = true
+      }
+    }
+    return storage.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+  }
 
   private fun encode(alarm: StoredAlarm) =
     JSONObject()
