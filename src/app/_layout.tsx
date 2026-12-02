@@ -93,6 +93,7 @@ function ReminderBridge() {
           await requestReminderSync(db);
           await loadNotificationPermission();
           await refreshHealth();
+          await showQuickAdd((await getPreferences(db)).quickAdd);
         })();
       }
     });
