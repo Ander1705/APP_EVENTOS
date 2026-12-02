@@ -146,6 +146,20 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 
 **Git hook (`commit-msg`)**: un script que git ejecuta antes de aceptar un commit. El nuestro rechaza mensajes con firmas o atribuciones. Vive en `.git/hooks/`, que no se sube al repositorio, así que hay que reinstalarlo si se clona el proyecto en otro lado.
 
+**Rutina (plantilla)**: una lista guardada de tareas con su hora ("Gimnasio 6:00 a. m.", "Desayuno 7:30 a. m."). Al usarla, Faro crea tareas normales en el día que elijas. Las tareas creadas no quedan atadas a la rutina: si después cambias o borras la rutina, las tareas siguen iguales.
+
+**Selector de fotos del sistema (Photo Picker)**: la pantalla de Android para elegir fotos. La app solo recibe la foto que el usuario elige, así que no necesita permiso para leer la galería.
+
+**Carpeta de documentos y carpeta de caché**: cada app tiene carpetas privadas. La de caché la puede vaciar Android cuando falta espacio; la de documentos no. Por eso Faro copia cada foto adjunta a `documentos/adjuntos/`.
+
+**Proveedor de calendario (CalendarContract)**: la base de datos de calendarios de Android. Las apps escriben ahí con permiso de calendario y Android sincroniza esos eventos con la cuenta de Google del celular. Regla de Android: los eventos de "todo el día" van en UTC y de medianoche a medianoche.
+
+**Intent**: un mensaje con el que una app le pide algo a otra. "Agregar también al Reloj" usa el intent `SET_ALARM`, que le pide a la app Reloj crear una alarma con hora y nombre. Requiere el permiso `SET_ALARM`, que se concede solo al instalar.
+
+**Notificación fija (sticky u ongoing)**: una notificación que no se borra al tocarla. Desde Android 14 el usuario igual puede deslizarla para quitarla; por eso Faro la vuelve a mostrar cada vez que se abre.
+
+**Ajustar el estado durante el render**: en vez de un `useEffect` que reacciona a un cambio y vuelve a pintar, se compara el valor nuevo con el anterior guardado en el estado y se actualiza ahí mismo. React lo recomienda para "cuando cambia X, haz Y" dentro del mismo componente; Faro lo usa para abrir la hoja "Nueva tarea" desde la notificación fija.
+
 ## Decisiones
 
 | Fecha | Decisión | Por qué | Alternativa descartada |
@@ -194,6 +208,14 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 | 2026-11-30 | Los toques en la alarma con la app cerrada se guardan en una cola nativa y Faro los aplica al abrirse; "Posponer" reprograma la alarma de inmediato en el lado nativo | La alarma pospuesta suena aunque Faro nunca se abra; la base de datos se pone al día después | Abrir JavaScript en segundo plano en cada toque |
 | 2026-11-30 | Botones grandes "Hecho" y "Posponer 10 min" en la pantalla de alarma (aprobado por el usuario) | Son más claros y accesibles que deslizar | Deslizar para apagar, como el reloj del celular |
 | 2026-11-30 | Avisos por defecto 1 día, 1 h y 10 min, ya puestos en la captura rápida | Crear una tarea sigue siendo rápido y nadie se queda sin aviso por olvido; "Cambiar" los ajusta ahí mismo | Preguntar los avisos en cada tarea |
+| 2026-12-01 | Rutinas en sus propias tablas (`templates` y `template_items`); usarlas crea tareas normales | Las tareas creadas se pueden editar, completar o borrar como cualquier otra sin afectar la rutina | Tareas "hijas" atadas a la rutina |
+| 2026-12-01 | Fotos solo desde la galería con el selector del sistema; cámara y micrófono bloqueados en el manifiesto | No pide ningún permiso. Tomar la foto con la cámara exige pedir permiso y manejar el "no" | Agregar también la cámara |
+| 2026-12-01 | Los links adjuntos solo pueden ser `http` o `https` | Un respaldo importado no puede colar esquemas peligrosos (`javascript:`, `intent:`) que se abrirían al tocar | Aceptar cualquier texto |
+| 2026-12-01 | Direcciones con la URL universal de Google Maps | Abre la app de Maps si está instalada y el navegador si no | El esquema `geo:` (depende de la app de mapas) |
+| 2026-12-01 | Calendario con expo-calendar sobre el calendario del celular, de la app hacia el calendario | Sin inicio de sesión ni servidor; Android lo sube solo a Google Calendar | API de Google Calendar con inicio de sesión (más permisos, llaves y código) |
+| 2026-12-01 | Eventos solo para tareas de hoy en adelante; se borran al cancelar o eliminar la tarea; al apagar la opción se borran todos | No llena el calendario con el pasado y no deja eventos huérfanos | Copiar también las tareas viejas |
+| 2026-12-01 | "Agregar también al Reloj" solo dentro de las 24 horas antes de la tarea | El Reloj guarda la hora pero no la fecha: antes de eso sonaría el día equivocado | Permitirlo siempre |
+| 2026-12-01 | Notificación fija en un canal de importancia baja, apagada por defecto | No suena ni vibra; es un atajo, no un aviso | Activarla para todos |
 
 ## Errores y aprendizajes
 
@@ -214,3 +236,5 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 - La herramienta oficial `create-expo-module --local` se quedó colgada en Windows al generar los archivos. El esqueleto de un módulo local son pocos archivos (`expo-module.config.json` y `android/build.gradle`), así que se escribieron a mano copiando el formato de un módulo oficial del SDK 58 (expo-intent-launcher).
 - "Las tareas desaparecen": el usuario editaba una tarea de mañana y, al terminar, tocaba el botón grande "Hecho" del detalle creyendo que significaba "terminé de editar" (el detalle se guarda solo y no tiene botón Guardar). Eso completaba la tarea y, como era de otro día, desaparecía de Hoy sin dejar rastro. Se encontró con los registros del celular (`adb logcat`: un toque abajo a la izquierda en el segundo exacto en que la tarea pasó a "hecha"). Arreglo: el botón dice "Completar" y "Hechas hoy" muestra todo lo completado hoy, de cualquier fecha, para poder restaurarlo. Lección: una palabra puede tener dos significados ("Hecho" = "listo" o "completado"); si una acción importante no deja rastro visible, el usuario cree que la app perdió sus datos.
 - `.gitattributes` fija los finales de línea en LF. Sin él, git en Windows convierte los archivos a CRLF al sacarlos del repositorio y Prettier marca cada línea como error.
+- La barra de pestañas (paso 4.1b) se dibujaba encima de las hojas inferiores de Hoy y Mes y tapaba sus botones de abajo ("Cancelar" y "Guardar tarea"). Se vio en una captura de la web al probar la notificación fija. Arreglo: un contador de hojas abiertas; mientras haya una, la barra se oculta (sin desmontarse, porque las pestañas deben seguir registradas). Es el mismo tipo de error que el de la barra fija del detalle. Lección: cuando se agrega algo que flota sobre todas las pantallas, hay que revisar las hojas de cada pantalla.
+- En el SDK 58, expo-calendar cambió a una API con objetos (`getCalendars()`, `calendar.createEvent()`, `event.update()`). Las funciones clásicas (`getCalendarsAsync`, `createEventAsync`) siguen apareciendo en los tipos, pero fallan al ejecutarse. Se detectó leyendo los tipos de la versión instalada antes de escribir código. Lección: la documentación general puede estar un paso atrás; la fuente final es el paquete instalado.

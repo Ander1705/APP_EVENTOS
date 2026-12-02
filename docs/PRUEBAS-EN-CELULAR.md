@@ -70,6 +70,39 @@ Crear una tarea en modo alarma para dentro de 3 a 5 minutos.
 - [ ] Reinicio: programar una alarma, reiniciar el celular sin abrir Faro. La alarma suena a su hora. (En Xiaomi puede requerir activar "Inicio automático" para Faro; eso lo guía el paso 3.6.)
 - [ ] Mientras hay una alarma programada, se ve el ícono de alarma en la barra de estado.
 
+## Fase 4 y 5: rutinas, adjuntos e integraciones
+
+Rutinas:
+- [ ] Ajustes > Rutinas > "Crear rutina": cambiar el nombre, agregar tres tareas (una sin hora) y volver con el botón Atrás del celular. El nombre nuevo queda guardado.
+- [ ] "Usar rutina" > Mañana > "Crear 3 tareas": aparecen mañana con sus horas y los avisos por defecto.
+- [ ] Con Hoy vacío, aparece "Usar una rutina" debajo de "Planear algo".
+
+Adjuntos (en el detalle de una tarea):
+- [ ] "+ Link" con `pagina.com`: se guarda como `https://pagina.com` y "Abrir link" abre el navegador.
+- [ ] "+ Dirección": "Abrir en Maps" abre Google Maps con la dirección.
+- [ ] "+ Foto": se abre el selector de fotos sin pedir permiso. La miniatura aparece y al tocarla se ve en grande; el botón Atrás cierra el visor.
+- [ ] Quitar la foto pide confirmación y la foto de la galería sigue ahí.
+- [ ] Cerrar Faro (deslizarla de recientes) y volver: la foto sigue en la tarea.
+
+Calendario:
+- [ ] Ajustes > Calendario > activar: pide permiso de calendario, muestra los calendarios y marca uno.
+- [ ] Crear una tarea para mañana a las 3:00 p. m.: aparece en Google Calendar de 3:00 a 3:30 p. m. (o con su tiempo estimado). Una de "todo el día" aparece como evento de todo el día en la fecha correcta.
+- [ ] Cambiar el título o la hora: el evento se actualiza. Cancelarla: el evento desaparece.
+- [ ] Revisar que el evento no traiga una notificación propia de Google Calendar (si la trae, avisar: se duplicaría con los avisos de Faro).
+- [ ] Apagar la opción: pide confirmación y borra los eventos creados.
+
+Reloj:
+- [ ] Tarea de hoy con hora: "Agregar también al Reloj" crea la alarma en la app Reloj con el nombre de la tarea y muestra el mensaje de que no se borra sola.
+- [ ] Tarea de pasado mañana: el botón está desactivado y explica por qué.
+
+Notificación fija:
+- [ ] Ajustes > Acceso rápido > activar: aparece una notificación silenciosa "Anota una tarea".
+- [ ] Tocarla o tocar "+ Nueva tarea" abre Faro con la hoja "Nueva tarea" abierta.
+- [ ] Deslizarla para quitarla y volver a abrir Faro: aparece otra vez. Apagarla en Ajustes: desaparece.
+
+Barra de pestañas:
+- [ ] Con la hoja "Nueva tarea" abierta en Hoy, se ven "Cancelar" y "Guardar tarea" y no aparece la barra de pestañas. Al cerrar la hoja, la barra vuelve.
+
 ## Recordatorios y alarmas (se detalla en la Fase 3)
 
 Cada escenario se prueba con una tarea con aviso a 2 o 3 minutos.
