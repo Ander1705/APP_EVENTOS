@@ -12,7 +12,7 @@ export type Preferences = {
     weekly: { enabled: boolean; weekday: number; time: LocalTime };
   };
   discipline: { goal: number; percent: number };
-  manualChecks: { autostart: boolean; lockRecents: boolean };
+  manualChecks: { autostart: boolean; lockRecents: boolean; background: boolean };
   calendar: { enabled: boolean; calendarId: string | null };
   quickAdd: boolean;
 };
@@ -27,7 +27,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
     weekly: { enabled: true, weekday: 0, time: '20:00' },
   },
   discipline: { goal: 3, percent: 80 },
-  manualChecks: { autostart: false, lockRecents: false },
+  manualChecks: { autostart: false, lockRecents: false, background: false },
   calendar: { enabled: false, calendarId: null },
   quickAdd: false,
 };

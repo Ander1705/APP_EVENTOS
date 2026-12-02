@@ -2,9 +2,14 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { TaskAlarms } from '../../modules/task-alarms';
 import type { Preferences } from '../domain/preferences';
-import type { HealthInput } from '../domain/health';
+import { brandOf, type HealthInput } from '../domain/health';
 import { getNotificationPermission } from './notifications';
 import { formatTime12 } from '../domain/day';
+
+export function currentBrand() {
+  const { brand, manufacturer } = TaskAlarms.getBrand();
+  return brandOf(brand, manufacturer);
+}
 
 export async function readHealthInput(manual: Preferences['manualChecks']): Promise<HealthInput> {
   if (Platform.OS === 'web')
@@ -14,16 +19,15 @@ export async function readHealthInput(manual: Preferences['manualChecks']): Prom
       fullScreen: true,
       battery: true,
       alarmVolume: { current: 1, max: 1 },
-      isXiaomi: false,
+      brand: 'otro',
       manual,
     };
-  const [permission, exact, fullScreen, battery, alarmVolume, isXiaomi] = await Promise.all([
+  const [permission, exact, fullScreen, battery, alarmVolume] = await Promise.all([
     getNotificationPermission(),
     Notifications.getExactAlarmPermissionsAsync(),
     TaskAlarms.canUseFullScreenIntent(),
     TaskAlarms.isIgnoringBatteryOptimizations(),
     TaskAlarms.getAlarmVolume(),
-    TaskAlarms.isXiaomi(),
   ]);
   return {
     notifications: permission === 'granted',
@@ -31,7 +35,7 @@ export async function readHealthInput(manual: Preferences['manualChecks']): Prom
     fullScreen,
     battery,
     alarmVolume,
-    isXiaomi,
+    brand: currentBrand().family,
     manual,
   };
 }

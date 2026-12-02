@@ -25,8 +25,8 @@ type NativeTaskAlarms = EventEmitter<{ onActionsAvailable: () => void }> & {
   openFullScreenIntentSettings(): void;
   isIgnoringBatteryOptimizations(): boolean;
   requestIgnoreBatteryOptimizations(): void;
-  isXiaomi(): boolean;
-  openAutostartSettings(): void;
+  getBrand(): { brand: string; manufacturer: string };
+  openBrandSettings(kind: 'autostart' | 'background'): void;
   getAlarmVolume(): { current: number; max: number };
   raiseAlarmVolume(): void;
 };
@@ -45,8 +45,10 @@ export const TaskAlarms = {
   isIgnoringBatteryOptimizations: (): boolean =>
     nativeModule?.isIgnoringBatteryOptimizations() ?? true,
   requestIgnoreBatteryOptimizations: (): void => nativeModule?.requestIgnoreBatteryOptimizations(),
-  isXiaomi: (): boolean => nativeModule?.isXiaomi() ?? false,
-  openAutostartSettings: (): void => nativeModule?.openAutostartSettings(),
+  getBrand: (): { brand: string; manufacturer: string } =>
+    nativeModule?.getBrand() ?? { brand: '', manufacturer: '' },
+  openBrandSettings: (kind: 'autostart' | 'background'): void =>
+    nativeModule?.openBrandSettings(kind),
   getAlarmVolume: (): { current: number; max: number } =>
     nativeModule?.getAlarmVolume() ?? { current: 1, max: 1 },
   raiseAlarmVolume: (): void => nativeModule?.raiseAlarmVolume(),

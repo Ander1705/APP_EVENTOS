@@ -105,19 +105,23 @@ class TaskAlarmsModule : Module() {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       }
     }
-    Function("isXiaomi") {
-      val names = listOf(Build.MANUFACTURER.lowercase(), Build.BRAND.lowercase())
-      names.any { it == "xiaomi" || it == "redmi" || it == "poco" }
+    Function("getBrand") {
+      mapOf("brand" to Build.BRAND, "manufacturer" to Build.MANUFACTURER)
     }
-    Function("openAutostartSettings") {
-      try {
-        val component = ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
-        val intent = Intent().setComponent(component)
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-      } catch (_: Exception) {
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    // Pantallas propias de cada fabricante (pueden cambiar entre versiones): se prueba una por una
+    // y, si ninguna existe en este celular, se abre la información de la app.
+    Function("openBrandSettings") { kind: String ->
+      val candidates = if (kind == "autostart") AUTOSTART_SCREENS else BACKGROUND_SCREENS
+      for ((pkg, cls) in candidates) {
+        try {
+          val intent = Intent().setComponent(ComponentName(pkg, cls))
+          context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+          return@Function
+        } catch (_: Exception) {
+        }
       }
+      val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+      context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
     Function("getAlarmVolume") {
       val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -133,3 +137,23 @@ class TaskAlarmsModule : Module() {
     }
   }
 }
+
+private val AUTOSTART_SCREENS = listOf(
+  "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity",
+  "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+  "com.coloros.safecenter" to "com.coloros.safecenter.startupapp.StartupAppListActivity",
+  "com.oppo.safe" to "com.oppo.safe.permission.startup.StartupAppListActivity",
+  "com.oneplus.security" to "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity",
+  "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+  "com.iqoo.secure" to "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager",
+  "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+  "com.hihonor.systemmanager" to "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+)
+
+private val BACKGROUND_SCREENS = listOf(
+  "com.samsung.android.lool" to "com.samsung.android.sm.battery.ui.BatteryActivity",
+  "com.samsung.android.lool" to "com.samsung.android.sm.ui.battery.BatteryActivity",
+  "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+  "com.hihonor.systemmanager" to "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+  "com.vivo.abe" to "com.vivo.applicationbehaviorengine.ui.ExcessivePowerManagerActivity",
+)

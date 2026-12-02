@@ -1,5 +1,5 @@
-import { useCallback, useEffect } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, Linking, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useSettingsStore } from '../features/settings/store';
@@ -7,10 +7,12 @@ import { useTasksStore } from '../features/tasks/store';
 import { TaskAlarms } from '../../modules/task-alarms';
 import { openFullScreenIntentSettings } from '../services/notifications';
 import {
+  currentBrand,
   openExactAlarmSettings,
   scheduleTestAlarm,
   scheduleTestReminder,
 } from '../services/alarmHealth';
+import type { BrandFamily } from '../domain/health';
 import { formatTime12 } from '../domain/day';
 import { Screen } from '../ui/components/Screen';
 import { FaroText } from '../ui/components/FaroText';
@@ -21,6 +23,40 @@ import { Button } from '../ui/components/Button';
 import { Icon } from '../ui/components/Icon';
 import { useTheme } from '../ui/theme/ThemeProvider';
 import { space } from '../ui/theme/tokens';
+
+const BACKGROUND_STEP: Partial<
+  Record<BrandFamily, { title: string; issue: string; action: string }>
+> = {
+  samsung: {
+    title: 'Faro nunca en suspensión',
+    issue:
+      'En Batería > Límites de uso en segundo plano > Apps que nunca se suspenden, agrega Faro.',
+    action: 'Abrir batería',
+  },
+  huawei: {
+    title: 'Inicio de apps manual',
+    issue:
+      'En Inicio de apps, busca Faro, apaga "Gestionar automáticamente" y deja activadas las tres opciones.',
+    action: 'Abrir ajuste',
+  },
+  oppo: {
+    title: 'Actividad en segundo plano',
+    issue: 'En la información de Faro > Batería, activa "Permitir actividad en segundo plano".',
+    action: 'Abrir ajuste',
+  },
+  vivo: {
+    title: 'Consumo alto en segundo plano',
+    issue: 'En Batería > Consumo de energía en segundo plano alto, activa Faro.',
+    action: 'Abrir ajuste',
+  },
+};
+
+const RECENTS_HOW: Partial<Record<BrandFamily, string>> = {
+  xiaomi: 'Abre las apps recientes, mantén presionada Faro y toca el candado.',
+  huawei: 'Abre las apps recientes y desliza Faro hacia abajo para ponerle el candado.',
+  oppo: 'Abre las apps recientes, toca el menú de Faro (los tres puntos) y elige Bloquear.',
+  vivo: 'Abre las apps recientes, mantén presionada Faro y toca el candado.',
+};
 
 export default function EnsureAlarmsScreen() {
   const db = useSQLiteContext();
@@ -34,6 +70,8 @@ export default function EnsureAlarmsScreen() {
     askNotificationPermission,
   } = useSettingsStore();
   const showNotice = useTasksStore((state) => state.showNotice);
+  const [brand] = useState(currentBrand);
+  const background = BACKGROUND_STEP[brand.family];
   useFocusEffect(
     useCallback(() => {
       void refreshHealth();
@@ -96,15 +134,21 @@ export default function EnsureAlarmsScreen() {
     autostart: {
       title: 'Inicio automático',
       ok: 'Marcado como activado',
-      issue:
-        'Necesario para que las alarmas vuelvan después de reiniciar. Xiaomi no deja que Faro lo compruebe.',
+      issue: `Actívalo para Faro: así las alarmas vuelven después de reiniciar. ${brand.label} no deja que Faro lo compruebe.`,
       action: 'Abrir ajuste',
-      run: TaskAlarms.openAutostartSettings,
+      run: () => TaskAlarms.openBrandSettings('autostart'),
+    },
+    segundoPlano: {
+      title: background?.title ?? 'Segundo plano',
+      ok: 'Marcado como hecho',
+      issue: background?.issue ?? '',
+      action: background?.action,
+      run: () => TaskAlarms.openBrandSettings('background'),
     },
     recientes: {
       title: 'Bloquear Faro en recientes',
       ok: 'Marcado como hecho',
-      issue: 'Abre las apps recientes, mantén presionada Faro y toca el candado.',
+      issue: RECENTS_HOW[brand.family] ?? '',
       action: 'Ya lo hice',
       run: () =>
         void updatePreferences(db, {
@@ -126,18 +170,18 @@ export default function EnsureAlarmsScreen() {
         title={health?.label ?? 'Revisando'}
         meta="Revisado ahora mismo en tu celular"
       />
-      {(['android', 'xiaomi'] as const).map((group) => {
+      {(['android', 'marca'] as const).map((group) => {
         const items = health?.items.filter((item) => item.group === group) ?? [];
         if (!items.length) return null;
         return (
           <View key={group} style={styles.section}>
             <FaroText variant="callout" tone="secondary">
-              {group === 'android' ? 'Android' : 'En tu Xiaomi'}
+              {group === 'android' ? 'Android' : `En tu ${brand.label}`}
             </FaroText>
             {items.map((item) => {
               const info = values[item.id]!;
               const okText = item.id === 'volumen' ? info.ok : info.ok;
-              const pendingXiaomi = item.group === 'xiaomi';
+              const pendingBrand = item.group === 'marca';
               return (
                 <GlassPanel key={item.id} style={styles.item}>
                   <View
@@ -146,15 +190,15 @@ export default function EnsureAlarmsScreen() {
                       {
                         backgroundColor: item.ok
                           ? colors.successFill
-                          : pendingXiaomi
+                          : pendingBrand
                             ? colors.warningFill
                             : colors.dangerFill,
                       },
                     ]}>
                     <Icon
-                      name={item.ok ? 'check' : pendingXiaomi ? 'help' : 'error'}
+                      name={item.ok ? 'check' : pendingBrand ? 'help' : 'error'}
                       color={
-                        item.ok ? colors.success : pendingXiaomi ? colors.warning : colors.danger
+                        item.ok ? colors.success : pendingBrand ? colors.warning : colors.danger
                       }
                     />
                   </View>
@@ -167,13 +211,18 @@ export default function EnsureAlarmsScreen() {
                       {!item.ok && info.action ? (
                         <Button variant="ghost" label={info.action} onPress={info.run} />
                       ) : null}
-                      {item.id === 'autostart' && !item.ok ? (
+                      {(item.id === 'autostart' || item.id === 'segundoPlano') && !item.ok ? (
                         <Button
                           variant="ghost"
-                          label="Ya lo activé"
+                          label={item.id === 'autostart' ? 'Ya lo activé' : 'Ya lo hice'}
                           onPress={() =>
                             void updatePreferences(db, {
-                              manualChecks: { ...preferences.manualChecks, autostart: true },
+                              manualChecks: {
+                                ...preferences.manualChecks,
+                                ...(item.id === 'autostart'
+                                  ? { autostart: true }
+                                  : { background: true }),
+                              },
                             })
                           }
                         />
@@ -186,6 +235,29 @@ export default function EnsureAlarmsScreen() {
           </View>
         );
       })}
+      <View style={styles.section}>
+        <FaroText variant="callout" tone="secondary">
+          ¿Igual se detienen?
+        </FaroText>
+        <GlassPanel style={styles.item}>
+          <View style={styles.itemContent}>
+            <FaroText variant="footnote" tone="secondary">
+              Cada marca ahorra batería a su manera. Esta guía explica paso a paso cómo evitarlo en
+              {brand.guide ? ` ${brand.label}` : ' cada marca'} (en inglés).
+            </FaroText>
+            <View style={styles.actions}>
+              <Button
+                variant="ghost"
+                label="Abrir guía"
+                accessibilityLabel={`Abrir guía para ${brand.label} en dontkillmyapp.com`}
+                onPress={() =>
+                  void Linking.openURL(`https://dontkillmyapp.com/${brand.guide}`).catch(() => {})
+                }
+              />
+            </View>
+          </View>
+        </GlassPanel>
+      </View>
       <View style={styles.section}>
         <FaroText variant="callout" tone="secondary">
           Prueba
