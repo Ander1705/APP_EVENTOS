@@ -7,14 +7,21 @@ import { useTheme } from '../theme/ThemeProvider';
 import { FaroText } from './FaroText';
 import { GlassBlur } from './GlassBlur';
 import { Icon, type IconName } from './Icon';
+import { useOpenModals } from '../modalState';
 
 // Carcasa de vidrio de la barra; va dentro de <TabList asChild> en el layout de (tabs).
 export function TabBarShell({ children }: PropsWithChildren) {
   const insets = useSafeAreaInsets();
+  // Se oculta sin desmontarse: las pestañas deben seguir registradas en el TabList.
+  const hidden = useOpenModals((state) => state.count > 0);
   return (
     <GlassBlur
       borderRadius={radius.lg}
-      style={StyleSheet.flatten([styles.bar, { marginBottom: insets.bottom + space.sm }])}>
+      style={StyleSheet.flatten([
+        styles.bar,
+        { marginBottom: insets.bottom + space.sm },
+        hidden ? styles.hidden : null,
+      ])}>
       {children}
     </GlassBlur>
   );
@@ -46,6 +53,7 @@ export function TabButton({
 }
 
 const styles = StyleSheet.create({
+  hidden: { display: 'none' },
   bar: {
     position: 'absolute',
     bottom: 0,

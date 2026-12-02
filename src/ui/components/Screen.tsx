@@ -1,5 +1,6 @@
 import {
   createContext,
+  useEffect,
   useRef,
   type PropsWithChildren,
   type ReactNode,
@@ -12,6 +13,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar';
 import { useTheme } from '../theme/ThemeProvider';
 import { dimensions, rhythm, space } from '../theme/tokens';
+import { useOpenModals } from '../modalState';
 
 export const BlurTargetContext = createContext<RefObject<ComponentRef<typeof View> | null> | null>(
   null,
@@ -25,6 +27,11 @@ export function Screen({
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const target = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (!modalOpen) return;
+    useOpenModals.setState((state) => ({ count: state.count + 1 }));
+    return () => useOpenModals.setState((state) => ({ count: state.count - 1 }));
+  }, [modalOpen]);
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
       <BlurTargetContext.Provider value={target}>
