@@ -109,32 +109,34 @@ object TodayWidget {
     val items = read(context)
     val today = items.filter { it.date == day(0) }
     val next = today.firstOrNull()
+    // Tocar cualquier parte del widget abre Faro; las filas y la tarea principal abren su detalle.
+    views.setOnClickPendingIntent(R.id.faro_widget_root, launch(context))
+    views.setOnClickPendingIntent(R.id.faro_widget_more, launch(context))
     views.setOnClickPendingIntent(R.id.faro_widget_add, open(context, "faro://nueva", 1))
-    views.setOnClickPendingIntent(R.id.faro_widget_more, open(context, "faro://", 2))
 
     if (next == null) {
       val tomorrow = items.firstOrNull { it.date == day(1) }
-      views.setViewVisibility(R.id.faro_widget_kicker, View.GONE)
-      views.setViewVisibility(R.id.faro_widget_badge, View.GONE)
+      views.setViewVisibility(R.id.faro_widget_kicker_row, View.GONE)
       views.setViewVisibility(R.id.faro_widget_divider, View.GONE)
       views.setViewVisibility(R.id.faro_widget_more, View.GONE)
       for ((row, _, _) in rows) views.setViewVisibility(row, View.GONE)
-      views.setTextViewText(R.id.faro_widget_title, "HOY ESTÁ LIBRE")
+      views.setTextViewText(R.id.faro_widget_title, "Hoy está libre")
       views.setTextViewText(
-        R.id.faro_widget_sub,
-        if (tomorrow == null) "Mañana está libre"
-        else "Mañana: ${tomorrow.title}${tomorrow.time?.let { ", $it" } ?: ""}",
+        R.id.faro_widget_meta,
+        if (tomorrow == null) "Mañana también"
+        else "Mañana: ${tomorrow.title}${tomorrow.time?.let { " · $it" } ?: ""}",
       )
-      views.setViewVisibility(R.id.faro_widget_sub, View.VISIBLE)
-      views.setOnClickPendingIntent(R.id.faro_widget_next, open(context, "faro://", 3))
+      views.setOnClickPendingIntent(R.id.faro_widget_next, launch(context))
       return views
     }
 
-    views.setViewVisibility(R.id.faro_widget_kicker, View.VISIBLE)
-    views.setTextViewText(R.id.faro_widget_kicker, "SIGUE · ${(next.time ?: "todo el día").uppercase(spanish)}")
-    views.setTextViewText(R.id.faro_widget_title, next.title.uppercase(spanish))
-    views.setViewVisibility(R.id.faro_widget_badge, if (next.alarm) View.VISIBLE else View.GONE)
-    views.setViewVisibility(R.id.faro_widget_sub, View.GONE)
+    views.setViewVisibility(R.id.faro_widget_kicker_row, View.VISIBLE)
+    views.setTextViewText(R.id.faro_widget_kicker, "SIGUE")
+    views.setTextViewText(R.id.faro_widget_title, next.title)
+    views.setTextViewText(
+      R.id.faro_widget_meta,
+      (next.time ?: "Todo el día") + if (next.alarm) " · Modo alarma" else "",
+    )
     views.setOnClickPendingIntent(R.id.faro_widget_next, openTask(context, next.id, 3))
 
     val rest = today.drop(1)
@@ -152,8 +154,20 @@ object TodayWidget {
     }
     val hidden = rest.size - rows.size
     views.setViewVisibility(R.id.faro_widget_more, if (hidden > 0) View.VISIBLE else View.GONE)
-    views.setTextViewText(R.id.faro_widget_more, "+ $hidden más")
+    views.setTextViewText(R.id.faro_widget_more, "+$hidden más")
     return views
+  }
+
+  // La forma estándar de "abrir la app": funciona igual en desarrollo y en el APK final.
+  private fun launch(context: Context): PendingIntent {
+    val intent = (context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent())
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+    return PendingIntent.getActivity(
+      context,
+      2,
+      intent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
   }
 
   private fun openTask(context: Context, id: String, code: Int) =

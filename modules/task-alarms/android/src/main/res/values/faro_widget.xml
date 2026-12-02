@@ -1,31 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <!-- Copia de los colores oscuros de src/ui/theme/tokens.ts (no se pueden importar desde Kotlin) -->
-  <color name="faro_widget_bg">#F2141419</color>
-  <color name="faro_widget_border">#1CFFFFFF</color>
-  <color name="faro_widget_line">#1CFFFFFF</color>
+  <!-- Basado en los colores oscuros de src/ui/theme/tokens.ts (no se pueden importar desde Kotlin).
+       El texto secundario es más claro que en la app porque el fondo es translúcido. -->
+  <color name="faro_widget_bg_start">#CC1C1C22</color>
+  <color name="faro_widget_bg_end">#BF0A0A0E</color>
+  <color name="faro_widget_border">#26FFFFFF</color>
+  <color name="faro_widget_line">#1AFFFFFF</color>
   <color name="faro_widget_text">#F4F4F6</color>
-  <color name="faro_widget_muted">#A6A6B0</color>
+  <color name="faro_widget_row_text">#E6F4F4F6</color>
+  <color name="faro_widget_muted">#C2C2CA</color>
   <color name="faro_widget_accent">#FF6B60</color>
   <color name="faro_widget_accent_fill">#E0241A</color>
   <color name="faro_widget_on_accent">#FFFFFF</color>
 
   <string name="faro_widget_label">Faro: lo que sigue</string>
   <string name="faro_widget_description">Tu próxima tarea y las demás de hoy</string>
-  <string name="faro_widget_alarm">ALARMA</string>
   <string name="faro_widget_new">Nueva tarea</string>
 
   <style name="FaroWidgetRow">
     <item name="android:layout_width">match_parent</item>
-    <item name="android:layout_height">36dp</item>
+    <item name="android:layout_height">34dp</item>
     <item name="android:gravity">center_vertical</item>
     <item name="android:orientation">horizontal</item>
     <item name="android:visibility">gone</item>
   </style>
   <style name="FaroWidgetTime">
-    <item name="android:layout_width">92dp</item>
+    <item name="android:layout_width">86dp</item>
     <item name="android:layout_height">wrap_content</item>
-    <item name="android:fontFamily">monospace</item>
+    <item name="android:fontFamily">@font/faro_geist_mono_semibold</item>
     <item name="android:maxLines">1</item>
     <item name="android:textColor">@color/faro_widget_muted</item>
     <item name="android:textSize">12sp</item>
@@ -35,8 +37,9 @@
     <item name="android:layout_height">wrap_content</item>
     <item name="android:layout_weight">1</item>
     <item name="android:ellipsize">end</item>
+    <item name="android:fontFamily">@font/faro_geist_medium</item>
     <item name="android:maxLines">1</item>
-    <item name="android:textColor">@color/faro_widget_text</item>
+    <item name="android:textColor">@color/faro_widget_row_text</item>
     <item name="android:textSize">14sp</item>
   </style>
 </resources>
