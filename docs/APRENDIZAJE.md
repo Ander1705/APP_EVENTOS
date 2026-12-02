@@ -160,6 +160,16 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 
 **Ajustar el estado durante el render**: en vez de un `useEffect` que reacciona a un cambio y vuelve a pintar, se compara el valor nuevo con el anterior guardado en el estado y se actualiza ahí mismo. React lo recomienda para "cuando cambia X, haz Y" dentro del mismo componente; Faro lo usa para abrir la hoja "Nueva tarea" desde la notificación fija.
 
+**Widget de inicio (AppWidget y RemoteViews)**: un widget no es una pantalla de la app: lo dibuja el lanzador del celular con una descripción limitada (RemoteViews) que solo admite algunos tipos de vista. Faro le pasa al widget sus tareas en un archivo de preferencias y el widget se dibuja en Kotlin, sin JavaScript, así funciona con la app cerrada.
+
+**Arranque directo (Direct Boot)**: después de reiniciar, Android cifra los datos de las apps hasta el primer desbloqueo. Las apps marcadas como "direct boot aware" pueden guardar datos en un almacenamiento aparte ("protegido por dispositivo") que sí se puede leer antes. Faro guarda ahí sus alarmas para que suenen aunque no hayas desbloqueado.
+
+**Ícono adaptable**: desde Android 8 el ícono tiene capas (símbolo y fondo) y cada fabricante lo recorta con su forma (círculo, cuadrado redondeado). Desde Android 13 hay además una capa monocromática que el sistema pinta del color del tema.
+
+**Imagen de marca de la pantalla de inicio (branding image)**: desde Android 12, la pantalla de inicio puede mostrar una imagen pequeña abajo. Faro la usa para la firma "Hecho por Anderson".
+
+**Plugin de configuración (config plugin)**: un archivo que modifica la carpeta `android/` cada vez que se regenera con `npx expo prebuild`. Faro tiene uno propio (`plugins/with-splash-branding.js`) para la firma, porque expo-splash-screen no trae esa opción.
+
 ## Decisiones
 
 | Fecha | Decisión | Por qué | Alternativa descartada |
@@ -216,6 +226,12 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 | 2026-12-01 | Eventos solo para tareas de hoy en adelante; se borran al cancelar o eliminar la tarea; al apagar la opción se borran todos | No llena el calendario con el pasado y no deja eventos huérfanos | Copiar también las tareas viejas |
 | 2026-12-01 | "Agregar también al Reloj" solo dentro de las 24 horas antes de la tarea | El Reloj guarda la hora pero no la fecha: antes de eso sonaría el día equivocado | Permitirlo siempre |
 | 2026-12-01 | Notificación fija en un canal de importancia baja, apagada por defecto | No suena ni vibra; es un atajo, no un aviso | Activarla para todos |
+| 2026-12-02 | No hacer respaldo ni selector de sonido de alarma | El usuario prefiere el tono del celular y no lo necesita por ahora | Exportar e importar en JSON |
+| 2026-12-02 | Versión global: guías de Asegura tus alarmas para cada marca y zona horaria del celular | Faro debe funcionar bien en cualquier Android; la zona fija en Bogotá corría "Hoy" y los avisos en otros países | Solo Xiaomi y zona fija |
+| 2026-12-02 | La alarma del Reloj no se borra sola; el usuario la quita a mano | Android no deja borrarla y el Reloj de Xiaomi ignora la orden de apagarla por nombre (probado en el celular) | Aviso con botón "Abrir Reloj" |
+| 2026-12-02 | Widget "Lo que sigue" nativo en Kotlin, translúcido, con letra Geist | Se dibuja al instante con la app cerrada y sin librerías nuevas; Android no permite desenfoque detrás de un widget, así que es un vidrio oscuro al 75-80 % | Librería react-native-android-widget (arranca JavaScript para dibujar) |
+| 2026-12-02 | Alarmas guardadas en almacenamiento de arranque directo | Así suenan aunque el celular se reinicie de noche y nadie lo desbloquee | Esperar al primer desbloqueo |
+| 2026-12-02 | Ícono "Faro de puntos" y pantalla de inicio oscura o clara según el celular, con la firma "Hecho por Anderson" | Elegido por el usuario entre nueve opciones; conecta con el panel LED de Hoy | Señal, F de LED, Faro sólido, Chulo de luz y otras |
 
 ## Errores y aprendizajes
 
@@ -238,3 +254,5 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 - `.gitattributes` fija los finales de línea en LF. Sin él, git en Windows convierte los archivos a CRLF al sacarlos del repositorio y Prettier marca cada línea como error.
 - La barra de pestañas (paso 4.1b) se dibujaba encima de las hojas inferiores de Hoy y Mes y tapaba sus botones de abajo ("Cancelar" y "Guardar tarea"). Se vio en una captura de la web al probar la notificación fija. Arreglo: un contador de hojas abiertas; mientras haya una, la barra se oculta (sin desmontarse, porque las pestañas deben seguir registradas). Es el mismo tipo de error que el de la barra fija del detalle. Lección: cuando se agrega algo que flota sobre todas las pantallas, hay que revisar las hojas de cada pantalla.
 - En el SDK 58, expo-calendar cambió a una API con objetos (`getCalendars()`, `calendar.createEvent()`, `event.update()`). Las funciones clásicas (`getCalendarsAsync`, `createEventAsync`) siguen apareciendo en los tipos, pero fallan al ejecutarse. Se detectó leyendo los tipos de la versión instalada antes de escribir código. Lección: la documentación general puede estar un paso atrás; la fuente final es el paquete instalado.
+- Al regenerar `android/` mientras Gradle seguía abierto, la regeneración falló a mitad y dejó en caché un nombre de paquete equivocado (`com.faro`); la siguiente compilación no encontraba `com.faro.BuildConfig`. Se arregló borrando la caché de autolinking (`android/build/generated/autolinking` y `android/app/build/generated/autolinking`). Lección: antes de `npx expo prebuild`, cerrar Gradle (`./gradlew --stop`).
+- El plugin de la firma no aparecía en el tema de inicio: expo-splash-screen reescribía ese tema después. Los plugins de Expo que modifican el mismo archivo se ejecutan en orden inverso, así que el nuestro va antes de expo-splash-screen en `app.json`.

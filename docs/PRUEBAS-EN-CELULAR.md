@@ -100,6 +100,18 @@ Notificación fija:
 - [ ] Tocarla o tocar "+ Nueva tarea" abre Faro con la hoja "Nueva tarea" abierta.
 - [ ] Deslizarla para quitarla y volver a abrir Faro: aparece otra vez. Apagarla en Ajustes: desaparece.
 
+Widget "Lo que sigue":
+- [ ] Agregarlo desde Widgets > Faro. Con tareas hoy muestra la siguiente arriba y las demás debajo; sin tareas, "Hoy está libre" y la primera de mañana.
+- [ ] Tocar la tarea principal o una fila abre su detalle; tocar el resto del widget abre Faro; "+" abre "Nueva tarea".
+- [ ] Completar una tarea en Faro: el widget se actualiza. Pasada la medianoche, cambia de día sin abrir Faro.
+
+Ícono e inicio:
+- [ ] El ícono es el faro de puntos en círculo o cuadrado según el lanzador; con íconos temáticos activados se ve en un solo color.
+- [ ] Al abrir Faro en frío se ve el faro y abajo "Hecho por Anderson" (Android 12 o superior), oscuro o claro según el modo del celular.
+
+Marcas (otros celulares):
+- [ ] En un Samsung, Huawei, Oppo/Realme/OnePlus o Vivo, Asegura tus alarmas muestra "En tu <marca>" con sus pasos, y "Abrir ajuste" abre la pantalla correcta o, si no existe, la información de Faro.
+
 Barra de pestañas:
 - [ ] Con la hoja "Nueva tarea" abierta en Hoy, se ven "Cancelar" y "Guardar tarea" y no aparece la barra de pestañas. Al cerrar la hoja, la barra vuelve.
 
