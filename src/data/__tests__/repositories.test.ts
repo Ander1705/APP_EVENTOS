@@ -33,6 +33,7 @@ import {
 } from '../subtasks';
 import { ValidationError } from '../../domain/validation';
 import { createSqlJsDb } from './sqljsDb';
+import { addAttachment, listAttachments, listPhotoUris, removeAttachment } from '../attachments';
 import { listReminderOffsets, setReminderOffsets } from '../reminders';
 import { ensureUpcomingInstances, setRecurrence } from '../recurrence';
 import {
@@ -120,7 +121,7 @@ describe('repositorios SQLite', () => {
     const db = await createSqlJsDb();
     await migrate(db);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 7,
+      user_version: 8,
     });
     expect(await listCategories(db)).toMatchObject([
       { name: 'Trabajo', position: 0 },
@@ -131,7 +132,7 @@ describe('repositorios SQLite', () => {
     await migrate(db);
     expect(await listCategories(db)).toHaveLength(4);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 7,
+      user_version: 8,
     });
   });
 
@@ -562,5 +563,29 @@ describe('repositorios SQLite', () => {
     await expect(addTemplateItem(db, other.id, '  ', null)).rejects.toThrow(
       new ValidationError('Escribe la tarea.'),
     );
+  });
+
+  test('guarda, valida y borra adjuntos con su tarea', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    await createTask(db, { title: 'Pagar recibo', date: '2026-12-04' }, 1, () => 't1');
+    let n = 0;
+    const ids = () => `a${++n}`;
+    await addAttachment(db, 't1', 'link', ' epm.com.co/pagos ', 10, ids);
+    await addAttachment(db, 't1', 'direccion', ' Calle 26  # 68-35 ', 11, ids);
+    await addAttachment(db, 't1', 'foto', 'file:///docs/adjuntos/x.jpg', 12, ids);
+    expect((await listAttachments(db, 't1')).map(({ kind, value }) => [kind, value])).toEqual([
+      ['link', 'https://epm.com.co/pagos'],
+      ['direccion', 'Calle 26 # 68-35'],
+      ['foto', 'file:///docs/adjuntos/x.jpg'],
+    ]);
+    expect(await listPhotoUris(db)).toEqual(['file:///docs/adjuntos/x.jpg']);
+    await expect(addAttachment(db, 't1', 'link', 'javascript:alert(1)')).rejects.toThrow(
+      ValidationError,
+    );
+    expect((await removeAttachment(db, 'a1'))?.value).toBe('https://epm.com.co/pagos');
+    expect(await removeAttachment(db, 'a1')).toBeNull();
+    await deleteTask(db, 't1');
+    expect(await db.getAllAsync('SELECT * FROM attachments', [])).toEqual([]);
   });
 });

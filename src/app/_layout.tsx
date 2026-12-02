@@ -25,6 +25,8 @@ import { setupNotifications } from '../services/notifications';
 import { useLastNotificationResponse } from '../services/useLastNotificationResponse';
 import { useTasksStore } from '../features/tasks/store';
 import { TaskAlarms } from '../../modules/task-alarms';
+import { listPhotoUris } from '../data/attachments';
+import { deleteOrphanPhotos } from '../services/photos';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -45,6 +47,10 @@ function AppTheme() {
   useEffect(() => {
     void load(db);
     void loadPreferences(db);
+    // Las fotos de tareas eliminadas quedan sin dueño: se limpian al abrir la app.
+    listPhotoUris(db)
+      .then(deleteOrphanPhotos)
+      .catch(() => {});
   }, [db, load, loadPreferences]);
   return (
     <ThemeProvider mode={themeMode}>

@@ -22,7 +22,9 @@ export type IconName =
   | 'view_week'
   | 'calendar_month'
   | 'history'
-  | 'search';
+  | 'search'
+  | 'link'
+  | 'location_on';
 export function Icon({
   name,
   size = dimensions.iconDefault,

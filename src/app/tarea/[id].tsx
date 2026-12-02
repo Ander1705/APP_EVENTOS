@@ -23,6 +23,7 @@ import type { CategoryColorKey, Subtask, Task, TaskPatch } from '../../domain/ty
 import { ValidationError } from '../../domain/validation';
 import { useTasksStore } from '../../features/tasks/store';
 import { createDebouncer } from '../../features/tasks/debounce';
+import { useAttachments } from '../../features/attachments/useAttachments';
 import { addSubtask, listSubtasks, removeSubtask, toggleSubtask } from '../../data/subtasks';
 import { getTask } from '../../data/tasks';
 import { BottomSheet } from '../../ui/components/BottomSheet';
@@ -134,6 +135,7 @@ export default function TaskDetailScreen() {
   const errorMessage = useTasksStore((state) => state.errorMessage);
   const clearError = useTasksStore((state) => state.clearError);
   const reportError = useTasksStore((state) => state.reportError);
+  const attachments = useAttachments(id);
   const load = useCallback(async () => {
     if (!id) return;
     try {
@@ -338,7 +340,7 @@ export default function TaskDetailScreen() {
             ]),
       ]
     : [];
-  const modalOpen = menu || dialog !== null || sheet !== null;
+  const modalOpen = menu || dialog !== null || sheet !== null || attachments.modalOpen;
   const footer = task?.status === 'pendiente';
   const footerActions = task ? (
     <View
@@ -376,7 +378,8 @@ export default function TaskDetailScreen() {
           {errorMessage ? (
             <Snackbar message={errorMessage} onHide={clearError} visibleKey={errorMessage.length} />
           ) : null}
-          {footer && sheet === null ? footerActions : null}
+          {footer && sheet === null && !attachments.modalOpen ? footerActions : null}
+          {attachments.overlay}
           <OverflowMenu visible={menu} items={menuItems} onClose={() => setMenu(false)} />
           <BottomSheet
             visible={sheet !== null}
@@ -972,6 +975,7 @@ export default function TaskDetailScreen() {
               <Button variant="ghost" label="+ Agregar paso" onPress={() => setAdding(true)} />
             )}
           </View>
+          {attachments.section}
           <TextField
             label="Notas"
             value={note}
