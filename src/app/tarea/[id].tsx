@@ -1,7 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   addDays,
@@ -51,7 +51,8 @@ import {
 } from '../../domain/scheduling/describe';
 import { describeRule } from '../../domain/recurrence/describe';
 import { nextOccurrenceAfter, type RecurrenceRule } from '../../domain/recurrence/recurrence';
-import { localToInstant } from '../../domain/scheduling/time';
+import { clockAlarmFor, localToInstant } from '../../domain/scheduling/time';
+import { addClockAlarm, clockSupported } from '../../services/clock';
 import { useTheme } from '../../ui/theme/ThemeProvider';
 import { canUseFullScreenIntent, openFullScreenIntentSettings } from '../../services/notifications';
 import {
@@ -685,6 +686,42 @@ export default function TaskDetailScreen() {
                   <Button variant="ghost" label="Permitir" onPress={openFullScreenIntentSettings} />
                 </>
               ) : null}
+              {clockSupported && task.time
+                ? (() => {
+                    const clock = clockAlarmFor(task, now);
+                    return (
+                      <View style={styles.clock}>
+                        <Button
+                          variant="secondary"
+                          icon="alarm"
+                          label="Agregar también al Reloj"
+                          disabled={!clock}
+                          onPress={() => {
+                            if (!clock) return;
+                            addClockAlarm(clock.hour, clock.minutes, task.title)
+                              .then(() =>
+                                Alert.alert(
+                                  'Alarma creada en el Reloj',
+                                  `Suena a las ${formatTime12(task.time!)}. Si cancelas o cambias la tarea, bórrala en la app Reloj: no se borra sola.`,
+                                ),
+                              )
+                              .catch(() =>
+                                Alert.alert(
+                                  'No pude abrir el Reloj',
+                                  'Tu celular no tiene una app de reloj que acepte alarmas de otras apps.',
+                                ),
+                              );
+                          }}
+                        />
+                        <FaroText variant="footnote" tone="secondary">
+                          {clock
+                            ? 'Doble seguro: crea la misma alarma en la app Reloj. Esa alarma no se borra sola si cancelas la tarea.'
+                            : 'Se puede desde 24 horas antes: el Reloj solo guarda la hora, no la fecha.'}
+                        </FaroText>
+                      </View>
+                    );
+                  })()
+                : null}
               <PlanPanel items={planned} />
             </View>
           ) : null}
@@ -1005,6 +1042,7 @@ const styles = StyleSheet.create({
     textAlignVertical: 'center',
   },
   section: { gap: space.sm },
+  clock: { gap: space.xs, alignItems: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   dayButton: {
     minWidth: touch.minTarget,
