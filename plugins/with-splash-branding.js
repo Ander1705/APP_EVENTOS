@@ -1,4 +1,4 @@
-// Agrega la firma "Hecho por Anderson" al pie de la pantalla de inicio (Android 12 o superior).
+// Agrega la firma "Hecho por Anderson Montaña" al pie de la pantalla de inicio (Android 12 o superior).
 // expo-splash-screen no lo trae, así que este plugin copia la imagen y la registra en el tema
 // de inicio cada vez que se regenera la carpeta android/ (npx expo prebuild).
 const fs = require('fs');

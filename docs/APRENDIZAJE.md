@@ -170,6 +170,12 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 
 **Plugin de configuración (config plugin)**: un archivo que modifica la carpeta `android/` cada vez que se regenera con `npx expo prebuild`. Faro tiene uno propio (`plugins/with-splash-branding.js`) para la firma, porque expo-splash-screen no trae esa opción.
 
+**Llave de firma (keystore)**: el archivo con el que se firma el APK. Android solo acepta actualizaciones firmadas con la misma llave; si se pierde, no se puede actualizar la app ya instalada.
+
+**GitHub Actions y secretos**: GitHub puede ejecutar pasos automáticos (un "flujo de trabajo") en sus máquinas cada vez que subes cambios. Los secretos son valores cifrados (como la contraseña de la llave) que el flujo usa sin que aparezcan en el código ni en los registros.
+
+**Hermes y bytecode**: Hermes es el motor que ejecuta el JavaScript de Faro en Android. Para el APK final, `hermesc` convierte el código en bytecode (código precompilado) para que la app abra más rápido.
+
 ## Decisiones
 
 | Fecha | Decisión | Por qué | Alternativa descartada |
@@ -232,6 +238,9 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 | 2026-12-02 | Widget "Lo que sigue" nativo en Kotlin, translúcido, con letra Geist | Se dibuja al instante con la app cerrada y sin librerías nuevas; Android no permite desenfoque detrás de un widget, así que es un vidrio oscuro al 75-80 % | Librería react-native-android-widget (arranca JavaScript para dibujar) |
 | 2026-12-02 | Alarmas guardadas en almacenamiento de arranque directo | Así suenan aunque el celular se reinicie de noche y nadie lo desbloquee | Esperar al primer desbloqueo |
 | 2026-12-02 | Ícono "Faro de puntos" y pantalla de inicio oscura o clara según el celular, con la firma "Hecho por Anderson" | Elegido por el usuario entre nueve opciones; conecta con el panel LED de Hoy | Señal, F de LED, Faro sólido, Chulo de luz y otras |
+| 2026-12-02 | APK de producción compilado en GitHub Actions y firmado con llave propia (secretos del repositorio; plugin `with-release-signing`) | En este Windows el Control inteligente de aplicaciones bloquea hermesc; GitHub compila gratis en Linux, en cada push, y publica Releases con una etiqueta. Si falta la llave, la compilación falla en vez de firmar con la llave de pruebas | Apagar el control de Windows; EAS Build |
+| 2026-12-02 | APK único para ARM de 64 y 32 bits y x86_64, con reducción de código (minify) | Un solo archivo sirve para cualquier celular Android; x86 de 32 bits ya casi no existe | Un APK por arquitectura |
+| 2026-12-02 | Firma "Hecho por Anderson Montaña" en la pantalla de inicio y en Ajustes | Pedido del dueño del proyecto | Sin firma |
 
 ## Errores y aprendizajes
 
@@ -256,3 +265,6 @@ Por qué no se instaló Android Studio: para compilar solo se necesita el SDK, y
 - En el SDK 58, expo-calendar cambió a una API con objetos (`getCalendars()`, `calendar.createEvent()`, `event.update()`). Las funciones clásicas (`getCalendarsAsync`, `createEventAsync`) siguen apareciendo en los tipos, pero fallan al ejecutarse. Se detectó leyendo los tipos de la versión instalada antes de escribir código. Lección: la documentación general puede estar un paso atrás; la fuente final es el paquete instalado.
 - Al regenerar `android/` mientras Gradle seguía abierto, la regeneración falló a mitad y dejó en caché un nombre de paquete equivocado (`com.faro`); la siguiente compilación no encontraba `com.faro.BuildConfig`. Se arregló borrando la caché de autolinking (`android/build/generated/autolinking` y `android/app/build/generated/autolinking`). Lección: antes de `npx expo prebuild`, cerrar Gradle (`./gradlew --stop`).
 - El plugin de la firma no aparecía en el tema de inicio: expo-splash-screen reescribía ese tema después. Los plugins de Expo que modifican el mismo archivo se ejecutan en orden inverso, así que el nuestro va antes de expo-splash-screen en `app.json`.
+- En la prueba de No molestar el modo alarma no sonó. No era un error: el No molestar del celular estaba configurado para bloquear también las alarmas (solo dejaba pasar música y video), y así tampoco suena el despertador del sistema. Faro usa el canal de alarma igual que el Reloj, así que respeta esa configuración.
+- En la prueba de reinicio se forzó la detención de Faro justo antes de reiniciar. Forzar la detención borra las alarmas de la app (regla de Android 15+) y además no es parte de esa prueba. Los registros del celular mostraron que Faro reprogramó sus alarmas 29 segundos después de encender, antes del desbloqueo. La prueba se repite con el APK final sin forzar la detención.
+- La primera compilación del APK de producción falló: el Control inteligente de aplicaciones de Windows 11 bloqueó `hermesc.exe` (no tiene firma digital). No había pasado antes porque las versiones de prueba cargan el código desde Metro y no usan hermesc. Se movió la compilación de producción a GitHub Actions (Linux).

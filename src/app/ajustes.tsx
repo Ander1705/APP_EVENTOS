@@ -310,7 +310,7 @@ export default function SettingsScreen() {
         </View>
       </Section>
       <FaroText variant="footnote" tone="tertiary" style={styles.credit}>
-        {`Faro ${Constants.expoConfig?.version ?? ''} · Hecho por Anderson`}
+        {`Faro ${Constants.expoConfig?.version ?? ''} · Hecho por Anderson Montaña`}
       </FaroText>
     </Screen>
   );

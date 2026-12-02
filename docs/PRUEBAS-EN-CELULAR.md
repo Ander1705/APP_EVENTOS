@@ -123,10 +123,10 @@ Cada escenario se prueba con una tarea con aviso a 2 o 3 minutos.
 | --- | --- | --- |
 | App cerrada a la fuerza | `adb shell am force-stop com.ander1705.faro` | Desde Android 15 el sistema borra los avisos de la app hasta que se vuelva a abrir (regla de Android, no de Faro). Al abrir Faro, los avisos se reprograman y suenan |
 | App cerrada desde recientes | Deslizarla fuera de la lista de apps recientes | El aviso suena igual |
-| Celular reiniciado | Reiniciar con avisos pendientes | Los avisos se reprograman solos y suenan |
+| Celular reiniciado sin desbloquear | Con No molestar apagado, crear una tarea en modo alarma para dentro de 4 minutos, reiniciar SIN forzar la detención antes y NO desbloquear | La alarma suena a su hora aunque el celular siga bloqueado desde el reinicio. Los avisos normales llegan después del primer desbloqueo (así funciona Android). Si la hora cae mientras el celular está reiniciando, aparece "Alarma perdida" |
 | Reposo profundo (Doze) | `adb shell dumpsys battery unplug` y luego `adb shell dumpsys deviceidle force-idle` (al terminar: `adb shell dumpsys deviceidle unforce` y `adb shell dumpsys battery reset`) | El aviso suena a la hora exacta |
 | Ahorro de batería | Activarlo en Ajustes | El aviso suena |
-| No molestar | Activarlo | Los avisos normales respetan No molestar; el modo alarma suena |
+| No molestar | Activarlo | Los avisos normales respetan No molestar. El modo alarma suena solo si No molestar permite las alarmas (Ajustes > No molestar > Excepciones > Alarmas), igual que el despertador del celular |
 | Cambio de hora manual | Ajustes > Fecha y hora, adelantar la hora | Los avisos se recalculan con la hora nueva |
 | Celular bloqueado | Bloquear antes de que suene una tarea en modo alarma | Pantalla completa con sonido, vibración y botones "Hecho" y "Posponer" |
 | Tarea cancelada o hecha | Cancelar o completar antes del aviso | No suena nada |

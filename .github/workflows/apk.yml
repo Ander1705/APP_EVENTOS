@@ -1,0 +1,86 @@
+# Compila el APK de producción firmado en Linux (en Windows, el Control inteligente de
+# aplicaciones bloquea hermesc). En cada push a main deja el APK en la pestaña Actions;
+# con una etiqueta v* (por ejemplo v1.0.0) además lo publica como Release.
+name: APK de producción
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Revisar el código
+        run: |
+          npx tsc --noEmit
+          npx jest
+
+      - name: Preparar la llave de firma
+        env:
+          FARO_KEYSTORE_BASE64: ${{ secrets.FARO_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$FARO_KEYSTORE_BASE64" ]; then
+            echo "Falta el secreto FARO_KEYSTORE_BASE64 (ver docs/INSTALAR.md)." >&2
+            exit 1
+          fi
+          echo "$FARO_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/faro-release.jks"
+
+      - name: Generar la parte nativa
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Compilar el APK
+        working-directory: android
+        env:
+          # Gradle lee como propiedades las variables ORG_GRADLE_PROJECT_<nombre>.
+          ORG_GRADLE_PROJECT_FARO_UPLOAD_STORE_FILE: ${{ runner.temp }}/faro-release.jks
+          ORG_GRADLE_PROJECT_FARO_UPLOAD_KEY_ALIAS: faro
+          ORG_GRADLE_PROJECT_FARO_UPLOAD_STORE_PASSWORD: ${{ secrets.FARO_KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_FARO_UPLOAD_KEY_PASSWORD: ${{ secrets.FARO_KEYSTORE_PASSWORD }}
+        run: ./gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+
+      - name: Nombrar el APK
+        id: apk
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          mv android/app/build/outputs/apk/release/app-release.apk "Faro-$VERSION.apk"
+          echo "file=Faro-$VERSION.apk" >> "$GITHUB_OUTPUT"
+          rm -f "$RUNNER_TEMP/faro-release.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.file }}
+          path: ${{ steps.apk.outputs.file }}
+          retention-days: 30
+
+      - name: Publicar la versión
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.apk.outputs.file }}
+          generate_release_notes: true
