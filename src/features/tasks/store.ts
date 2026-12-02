@@ -35,6 +35,7 @@ import { ValidationError } from '../../domain/validation';
 import { setReminderOffsets } from '../../data/reminders';
 import { applyTemplate as createFromTemplate } from '../../data/templates';
 import { requestReminderSync } from '../reminders';
+import { requestCalendarSync } from '../calendar';
 import { runExclusive } from '../reminders/scheduler';
 import { useSettingsStore } from '../settings/store';
 
@@ -123,6 +124,8 @@ export const useTasksStore = create<TasksState>((set, get) => {
     void requestReminderSync(db).catch(() =>
       set({ errorMessage: 'No pude programar los avisos. Abre Faro de nuevo para reintentar.' }),
     );
+    // Si falla (por ejemplo, quitaste el permiso), se reintenta en el próximo cambio.
+    void requestCalendarSync(db).catch(() => undefined);
   };
   return {
     today: null,

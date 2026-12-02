@@ -121,7 +121,7 @@ describe('repositorios SQLite', () => {
     const db = await createSqlJsDb();
     await migrate(db);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 8,
+      user_version: 9,
     });
     expect(await listCategories(db)).toMatchObject([
       { name: 'Trabajo', position: 0 },
@@ -132,7 +132,7 @@ describe('repositorios SQLite', () => {
     await migrate(db);
     expect(await listCategories(db)).toHaveLength(4);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 8,
+      user_version: 9,
     });
   });
 

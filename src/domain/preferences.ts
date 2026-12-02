@@ -13,6 +13,7 @@ export type Preferences = {
   };
   discipline: { goal: number; percent: number };
   manualChecks: { autostart: boolean; lockRecents: boolean };
+  calendar: { enabled: boolean; calendarId: string | null };
 };
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -26,6 +27,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   },
   discipline: { goal: 3, percent: 80 },
   manualChecks: { autostart: false, lockRecents: false },
+  calendar: { enabled: false, calendarId: null },
 };
 
 export function validatePreferences(p: Preferences): void {
@@ -63,6 +65,8 @@ export function validatePreferences(p: Preferences): void {
     p.discipline.percent > 100
   )
     throw new ValidationError('El porcentaje debe estar entre 50 y 100.');
+  if (p.calendar.enabled && !p.calendar.calendarId)
+    throw new ValidationError('Elige un calendario.');
 }
 
 export function toReminderSettings(p: Preferences): ReminderSettings {

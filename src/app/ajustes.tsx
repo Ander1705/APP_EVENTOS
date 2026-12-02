@@ -19,6 +19,8 @@ import { formatTime12, localDateToDate, dateToLocalTime } from '../domain/day';
 import type { LocalTime } from '../domain/types';
 import { Snackbar } from '../ui/components/Snackbar';
 import { listTemplates } from '../data/templates';
+import { CalendarSettings } from '../features/calendar/CalendarSettings';
+import { calendarSupported } from '../services/calendar';
 
 export default function SettingsScreen() {
   const db = useSQLiteContext();
@@ -273,6 +275,11 @@ export default function SettingsScreen() {
           Y al menos el {p.discipline.percent}% de lo que planeaste ese día.
         </FaroText>
       </Section>
+      {calendarSupported ? (
+        <Section title="Calendario">
+          <CalendarSettings />
+        </Section>
+      ) : null}
       <Section title="Apariencia">
         <View style={styles.chips}>
           {themeOptions.map(([mode, label]) => (

@@ -33,6 +33,8 @@ CREATE TABLE template_items (id TEXT PRIMARY KEY NOT NULL, template_id TEXT NOT 
 CREATE INDEX idx_template_items ON template_items (template_id, position);`,
   `CREATE TABLE attachments (id TEXT PRIMARY KEY NOT NULL, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('link','foto','direccion')), value TEXT NOT NULL CHECK (length(trim(value)) > 0), created_at INTEGER NOT NULL);
 CREATE INDEX idx_attachments_task ON attachments (task_id, created_at);`,
+  `-- Sin llave foránea: si se elimina la tarea, el enlace queda para poder borrar su evento.
+CREATE TABLE calendar_links (task_id TEXT PRIMARY KEY NOT NULL, event_id TEXT NOT NULL, calendar_id TEXT NOT NULL, signature TEXT NOT NULL);`,
 ];
 
 export async function migrate(db: Db): Promise<void> {

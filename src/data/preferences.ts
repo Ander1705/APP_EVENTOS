@@ -22,6 +22,7 @@ export async function getPreferences(db: Db): Promise<Preferences> {
       },
       discipline: { ...DEFAULT_PREFERENCES.discipline, ...value.discipline },
       manualChecks: { ...DEFAULT_PREFERENCES.manualChecks, ...value.manualChecks },
+      calendar: { ...DEFAULT_PREFERENCES.calendar, ...value.calendar },
     };
   } catch {
     return DEFAULT_PREFERENCES;

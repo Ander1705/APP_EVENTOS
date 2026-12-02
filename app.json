@@ -53,7 +53,8 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-calendar"
     ],
     "experiments": {
       "typedRoutes": true,
