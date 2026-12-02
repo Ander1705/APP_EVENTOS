@@ -4,7 +4,8 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { StyleSheet, View, Pressable } from 'react-native';
 import { useSettingsStore } from '../features/settings/store';
 import { useTheme } from '../ui/theme/ThemeProvider';
-import { space } from '../ui/theme/tokens';
+import Constants from 'expo-constants';
+import { rhythm, space } from '../ui/theme/tokens';
 import { Screen } from '../ui/components/Screen';
 import { FaroText } from '../ui/components/FaroText';
 import { IconButton } from '../ui/components/IconButton';
@@ -308,6 +309,9 @@ export default function SettingsScreen() {
           ))}
         </View>
       </Section>
+      <FaroText variant="footnote" tone="tertiary" style={styles.credit}>
+        {`Faro ${Constants.expoConfig?.version ?? ''} · Hecho por Anderson`}
+      </FaroText>
     </Screen>
   );
 }
@@ -333,4 +337,5 @@ const styles = StyleSheet.create({
   goalText: { flex: 1, minWidth: 0 },
   trailing: { flexShrink: 0 },
   goal: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  credit: { textAlign: 'center', marginTop: rhythm.section },
 });
