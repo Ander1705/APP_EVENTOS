@@ -1,5 +1,5 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { router } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
@@ -26,6 +26,7 @@ import {
 } from '../../domain/day';
 import type { LocalTime, Task } from '../../domain/types';
 import { ValidationError } from '../../domain/validation';
+import { listTemplates } from '../../data/templates';
 import { useTasksStore } from '../../features/tasks/store';
 import { useSettingsStore } from '../../features/settings/store';
 import { BottomSheet } from '../../ui/components/BottomSheet';
@@ -52,6 +53,14 @@ type Sheet = 'new' | 'postpone' | null;
 
 export default function HomeScreen() {
   const db = useSQLiteContext();
+  const [hasRoutines, setHasRoutines] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      listTemplates(db)
+        .then((items) => setHasRoutines(items.length > 0))
+        .catch(() => setHasRoutines(false));
+    }, [db]),
+  );
   const { colors, priority: priorityColors } = useTheme();
   const {
     today,
@@ -479,6 +488,13 @@ export default function HomeScreen() {
               Anota lo que tengas pendiente y Faro te avisa a tiempo.
             </FaroText>
             <Button label="Planear algo" icon="add" onPress={openNew} />
+            {hasRoutines ? (
+              <Button
+                variant="ghost"
+                label="Usar una rutina"
+                onPress={() => router.push('/rutinas' as Href)}
+              />
+            ) : null}
           </View>
         ) : null}
 

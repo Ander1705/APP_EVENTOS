@@ -28,6 +28,9 @@ ALTER TABLE tasks ADD COLUMN snoozed_until INTEGER;`,
   `ALTER TABLE tasks ADD COLUMN recurrence TEXT;
 ALTER TABLE tasks ADD COLUMN series_id TEXT;
 CREATE INDEX idx_tasks_series ON tasks (series_id);`,
+  `CREATE TABLE templates (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL CHECK (length(trim(name)) > 0), created_at INTEGER NOT NULL);
+CREATE TABLE template_items (id TEXT PRIMARY KEY NOT NULL, template_id TEXT NOT NULL REFERENCES templates(id) ON DELETE CASCADE, title TEXT NOT NULL CHECK (length(trim(title)) > 0), time TEXT CHECK (time IS NULL OR time GLOB '[0-2][0-9]:[0-5][0-9]'), position INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX idx_template_items ON template_items (template_id, position);`,
 ];
 
 export async function migrate(db: Db): Promise<void> {

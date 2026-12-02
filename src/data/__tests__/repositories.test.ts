@@ -35,6 +35,13 @@ import { ValidationError } from '../../domain/validation';
 import { createSqlJsDb } from './sqljsDb';
 import { listReminderOffsets, setReminderOffsets } from '../reminders';
 import { ensureUpcomingInstances, setRecurrence } from '../recurrence';
+import {
+  addTemplateItem,
+  applyTemplate,
+  createTemplate,
+  deleteTemplate,
+  listTemplates,
+} from '../templates';
 import { describe, expect, test } from '@jest/globals';
 import { localToInstant } from '../../domain/scheduling/time';
 
@@ -113,7 +120,7 @@ describe('repositorios SQLite', () => {
     const db = await createSqlJsDb();
     await migrate(db);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 6,
+      user_version: 7,
     });
     expect(await listCategories(db)).toMatchObject([
       { name: 'Trabajo', position: 0 },
@@ -124,7 +131,7 @@ describe('repositorios SQLite', () => {
     await migrate(db);
     expect(await listCategories(db)).toHaveLength(4);
     expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', [])).toEqual({
-      user_version: 6,
+      user_version: 7,
     });
   });
 
@@ -524,5 +531,36 @@ describe('repositorios SQLite', () => {
     expect(copy.seriesId).toBeNull();
     await dailyDb.runAsync('UPDATE tasks SET recurrence = ? WHERE id = ?', ['{dañado', copy.id]);
     expect((await getTask(dailyDb, copy.id))?.recurrence).toBeNull();
+  });
+
+  test('crea, usa y borra rutinas', async () => {
+    const db = await createSqlJsDb();
+    await migrate(db);
+    let n = 0;
+    const ids = () => `r${++n}`;
+    const template = await createTemplate(db, 'Rutina de la mañana', 1, ids);
+    await addTemplateItem(db, template.id, 'Gimnasio', '06:00', ids);
+    await addTemplateItem(db, template.id, 'Desayuno', '07:30', ids);
+    await addTemplateItem(db, template.id, 'Revisar correo', null, ids);
+    const [listed] = await listTemplates(db);
+    expect(listed?.items.map(({ title, position }) => [title, position])).toEqual([
+      ['Gimnasio', 0],
+      ['Desayuno', 1],
+      ['Revisar correo', 2],
+    ]);
+    expect(await applyTemplate(db, template.id, '2026-12-02', [10], 2, ids)).toBe(3);
+    const created = await listTasksForDate(db, '2026-12-02');
+    expect(created.map(({ title }) => title)).toEqual(['Revisar correo', 'Gimnasio', 'Desayuno']);
+    for (const task of created) expect(await listReminderOffsets(db, task.id)).toEqual([10]);
+    await deleteTemplate(db, template.id);
+    expect(await listTemplates(db)).toEqual([]);
+    expect(await db.getAllAsync('SELECT * FROM template_items', [])).toEqual([]);
+    await expect(createTemplate(db, '   ')).rejects.toThrow(
+      new ValidationError('Escribe el nombre de la rutina.'),
+    );
+    const other = await createTemplate(db, 'Cierre de mes', 3, ids);
+    await expect(addTemplateItem(db, other.id, '  ', null)).rejects.toThrow(
+      new ValidationError('Escribe la tarea.'),
+    );
   });
 });

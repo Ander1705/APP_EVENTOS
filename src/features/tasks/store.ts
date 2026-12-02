@@ -33,6 +33,7 @@ import type { RecurrenceRule } from '../../domain/recurrence/recurrence';
 import { subtaskProgress } from '../../data/subtasks';
 import { ValidationError } from '../../domain/validation';
 import { setReminderOffsets } from '../../data/reminders';
+import { applyTemplate as createFromTemplate } from '../../data/templates';
 import { requestReminderSync } from '../reminders';
 import { runExclusive } from '../reminders/scheduler';
 import { useSettingsStore } from '../settings/store';
@@ -67,6 +68,7 @@ type TasksState = {
   update: (db: Db, id: string, patch: TaskPatch) => Promise<Task | null>;
   duplicate: (db: Db, id: string) => Promise<Task | null>;
   restore: (db: Db, id: string) => Promise<void>;
+  applyTemplate: (db: Db, templateId: string, date: LocalDate) => Promise<void>;
   remove: (db: Db, id: string) => Promise<void>;
   countFinished: (db: Db, status: 'hecha' | 'cancelada') => Promise<number>;
   removeFinished: (db: Db, status: 'hecha' | 'cancelada') => Promise<number>;
@@ -220,6 +222,25 @@ export const useTasksStore = create<TasksState>((set, get) => {
       } catch (error) {
         reportError(error);
         return null;
+      }
+    },
+    applyTemplate: async (db, templateId, date) => {
+      try {
+        const count = await createFromTemplate(
+          db,
+          templateId,
+          date,
+          useSettingsStore.getState().preferences.defaultOffsets,
+        );
+        await refresh(db);
+        set({
+          notice: {
+            message: count === 1 ? 'Se creó 1 tarea' : `Se crearon ${count} tareas`,
+            key: Date.now(),
+          },
+        });
+      } catch (error) {
+        reportError(error);
       }
     },
     restore: async (db, id) => {

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { StyleSheet, View, Pressable } from 'react-native';
 import { useSettingsStore } from '../features/settings/store';
@@ -18,6 +18,7 @@ import { formatOffset } from '../domain/scheduling/describe';
 import { formatTime12, localDateToDate, dateToLocalTime } from '../domain/day';
 import type { LocalTime } from '../domain/types';
 import { Snackbar } from '../ui/components/Snackbar';
+import { listTemplates } from '../data/templates';
 
 export default function SettingsScreen() {
   const db = useSQLiteContext();
@@ -27,6 +28,14 @@ export default function SettingsScreen() {
   const [adding, setAdding] = useState(false);
   const [time, setTime] = useState<((next: LocalTime) => void) | null>(null);
   const [timeValue, setTimeValue] = useState<LocalTime>('09:00');
+  const [routines, setRoutines] = useState<number | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      listTemplates(db)
+        .then((items) => setRoutines(items.length))
+        .catch(() => setRoutines(null));
+    }, [db]),
+  );
   const patch = (value: Partial<typeof p>) => void state.updatePreferences(db, value);
   const editTime = (value: LocalTime, save: (next: LocalTime) => void) => {
     setTimeValue(value);
@@ -108,6 +117,26 @@ export default function SettingsScreen() {
           </View>
         </GlassPanel>
       </Pressable>
+      <View style={styles.section}>
+        <FaroText variant="callout" tone="secondary">
+          Tareas
+        </FaroText>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/rutinas' as Href)}>
+          <GlassPanel style={styles.health}>
+            <View style={styles.healthText}>
+              <FaroText variant="headline">Rutinas</FaroText>
+              <FaroText variant="footnote" tone="secondary">
+                {routines
+                  ? `${routines} ${routines === 1 ? 'rutina' : 'rutinas'}`
+                  : 'Crea varias tareas de una vez'}
+              </FaroText>
+            </View>
+            <View style={styles.trailing}>
+              <Icon name="chevron_right" color={colors.textSecondary} />
+            </View>
+          </GlassPanel>
+        </Pressable>
+      </View>
       <Section title="Avisos">
         <FaroText variant="footnote" tone="secondary">
           Avisos de cada tarea nueva
