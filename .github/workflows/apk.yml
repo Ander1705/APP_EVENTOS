@@ -44,12 +44,27 @@ jobs:
       - name: Preparar la llave de firma
         env:
           FARO_KEYSTORE_BASE64: ${{ secrets.FARO_KEYSTORE_BASE64 }}
+          FARO_KEYSTORE_PASSWORD: ${{ secrets.FARO_KEYSTORE_PASSWORD }}
+        # Los mensajes ::error:: aparecen como anotaciones en la página de la ejecución.
         run: |
           if [ -z "$FARO_KEYSTORE_BASE64" ]; then
-            echo "Falta el secreto FARO_KEYSTORE_BASE64 (ver docs/INSTALAR.md)." >&2
+            echo "::error::Falta el secreto FARO_KEYSTORE_BASE64 en Settings > Secrets and variables > Actions (ver docs/INSTALAR.md)."
             exit 1
           fi
-          echo "$FARO_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/faro-release.jks"
+          if [ -z "$FARO_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Falta el secreto FARO_KEYSTORE_PASSWORD en Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          # Quita espacios y saltos de línea que se cuelan al pegar el texto en GitHub.
+          if ! printf '%s' "$FARO_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/faro-release.jks"; then
+            echo "::error::FARO_KEYSTORE_BASE64 no es un texto base64 válido: pega de nuevo todo el contenido de faro-release.jks.base64.txt."
+            exit 1
+          fi
+          if ! keytool -list -keystore "$RUNNER_TEMP/faro-release.jks" -storepass "$FARO_KEYSTORE_PASSWORD" -alias faro > /dev/null 2>&1; then
+            echo "::error::La llave no abre con FARO_KEYSTORE_PASSWORD (o no tiene el alias faro): revisa la contraseña o vuelve a pegar la llave."
+            exit 1
+          fi
+          echo "Llave verificada."
 
       - name: Generar la parte nativa
         run: npx expo prebuild --platform android --no-install
