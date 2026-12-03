@@ -2,17 +2,22 @@
 
 Gestor de tareas y eventos para Android, con recordatorios y alarmas pensados para que nunca se pierda un aviso. Funciona sin internet y se distribuye como APK directo.
 
-> Estado: en desarrollo (Fase 0, preparación del entorno). Todavía no hay una versión instalable.
+## Descargar
 
-## Qué hará
+Descarga el APK más reciente en [Releases](https://github.com/Ander1705/APP_EVENTOS/releases/latest). Funciona en Android 7.0 o superior, de cualquier marca. Los pasos para instalarlo y actualizarlo están en [docs/INSTALAR.md](docs/INSTALAR.md).
 
-- Tareas con fecha y hora (o todo el día), categoría, prioridad, tiempo estimado, subtareas y adjuntos.
+## Qué hace
+
+- Tareas con fecha y hora (o todo el día), categoría, prioridad, tiempo estimado, pasos y adjuntos (link, foto o dirección para abrir en Maps).
 - Tareas que se repiten: diario, semanal, mensual y personalizado.
+- Rutinas para crear varias tareas de una vez.
 - Avisos escalonados (por defecto 1 día, 1 hora y 10 minutos antes), aviso insistente y horario silencioso.
-- Modo alarma en pantalla completa para lo importante, incluso con el celular bloqueado.
+- Modo alarma en pantalla completa para lo importante, incluso con el celular bloqueado o recién reiniciado.
 - Resúmenes nocturno, matutino y semanal.
-- Vistas Hoy, Semana, Calendario mensual e Historial, con búsqueda y filtros.
-- Sincronización hacia Google Calendar y respaldo en un archivo JSON.
+- Vistas Hoy, Semana, Mes (con calendario de disciplina) e Historial, con búsqueda y filtros.
+- Sincronización hacia Google Calendar, alarma opcional en la app Reloj y notificación fija para anotar rápido.
+- Widget "Lo que sigue" para la pantalla de inicio.
+- "Asegura tus alarmas": revisa permisos y guía los ajustes de batería de cada marca.
 
 ## Tecnología
 
@@ -61,10 +66,10 @@ npm run web       # versión web, usada para revisar el diseño con capturas
 src/
   app/        pantallas (Expo Router)
   ui/         componentes, tokens de diseño, temas, animaciones
-  features/   tareas, recordatorios, calendario, ajustes, respaldo
+  features/   tareas, recordatorios, calendario, ajustes, adjuntos, widget
   domain/     lógica pura: horarios de avisos y repeticiones
   data/       SQLite, migraciones y repositorios
-  services/   notificaciones, alarmas nativas, calendario, respaldo
+  services/   notificaciones, alarmas nativas, calendario, fotos, Reloj
 modules/      módulos nativos locales (Kotlin)
 docs/         documentación del proyecto
 ```
@@ -76,3 +81,8 @@ El detalle de cada capa está en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 - [Arquitectura](docs/ARQUITECTURA.md): capas, reglas y modelo de datos.
 - [Aprendizaje](docs/APRENDIZAJE.md): glosario, decisiones y errores cometidos.
 - [Pruebas en el celular](docs/PRUEBAS-EN-CELULAR.md): lista de verificación manual.
+- [Instalar](docs/INSTALAR.md): instalar, actualizar y publicar el APK.
+
+## Autor
+
+Hecho por Anderson Montaña.

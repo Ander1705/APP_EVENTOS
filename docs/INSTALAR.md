@@ -57,6 +57,19 @@ Si falta el secreto de la llave, la compilación se detiene con un mensaje claro
 
 Si algún día compilas en un computador sin ese bloqueo: crea `~/.gradle/gradle.properties` con las líneas `FARO_UPLOAD_STORE_FILE`, `FARO_UPLOAD_KEY_ALIAS` (`faro`), `FARO_UPLOAD_STORE_PASSWORD` y `FARO_UPLOAD_KEY_PASSWORD`, y luego ejecuta `npx expo prebuild --platform android` y `cd android && ./gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64`.
 
+## Publicar una versión para descargar
+
+El APK no se guarda dentro del código del repositorio: pesa decenas de MB y quedaría para siempre en el historial de git. Se publica como **Release** de GitHub, que aparece en la página del repositorio con un enlace de descarga permanente: `https://github.com/Ander1705/APP_EVENTOS/releases/latest`.
+
+Para publicar la versión que está en `app.json`:
+
+```
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+El número de la etiqueta debe coincidir con `version` de `app.json`.
+
 ## La llave de firma
 
 El archivo `faro-release.jks` es la identidad de Faro. Android solo acepta una actualización si viene firmada con la misma llave que la versión instalada.
@@ -64,6 +77,7 @@ El archivo `faro-release.jks` es la identidad de Faro. Android solo acepta una a
 - Si se pierde la llave, no hay forma de actualizar Faro en los celulares donde ya está instalada: tocaría desinstalar (y perder las tareas) e instalar una app nueva.
 - Guárdala en al menos dos lugares además del computador (por ejemplo, una USB y una nube personal) y la contraseña en un gestor de contraseñas.
 - Nunca la subas al repositorio. La carpeta `android/` y el archivo `gradle.properties` personal no están en git.
+- Los secretos de GitHub no sirven de respaldo: se pueden escribir pero nunca volver a leer. Si se pierde la copia local, la llave se pierde.
 
 ## Por qué GitHub Actions
 
