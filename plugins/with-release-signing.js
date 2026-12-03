@@ -1,7 +1,7 @@
 // Firma el APK de producción con la llave propia de Faro. La ruta y las contraseñas NO están en
 // el repositorio: Gradle las lee de ~/.gradle/gradle.properties (FARO_UPLOAD_...). Si faltan,
 // la compilación de producción falla en vez de firmar a escondidas con la llave de pruebas.
-const { withAppBuildGradle } = require('expo/config-plugins');
+const { withAppBuildGradle, withGradleProperties } = require('expo/config-plugins');
 
 const RELEASE_CONFIG = `    signingConfigs {
         release {
@@ -14,7 +14,17 @@ const RELEASE_CONFIG = `    signingConfigs {
         }
         debug {`;
 
+// Sin reducción de código (R8/minify): borraba el constructor que WorkManager busca por reflexión
+// (WorkDatabase_Impl) y el APK se cerraba al abrir. Así el APK final ejecuta el mismo código probado.
+const NO_MINIFY = 'android.enableMinifyInReleaseBuilds';
+
 module.exports = function withReleaseSigning(config) {
+  config = withGradleProperties(config, (modConfig) => {
+    const props = modConfig.modResults.filter((item) => item.key !== NO_MINIFY);
+    props.push({ type: 'property', key: NO_MINIFY, value: 'false' });
+    modConfig.modResults = props;
+    return modConfig;
+  });
   return withAppBuildGradle(config, (modConfig) => {
     let gradle = modConfig.modResults.contents;
     if (gradle.includes('FARO_UPLOAD_STORE_FILE')) return modConfig;
